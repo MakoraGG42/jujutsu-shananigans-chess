@@ -7,8 +7,8 @@
    ===================================================================== */
 const LANG = (() => {
   let l = ''; try { l = localStorage.getItem('spgLang') || ''; } catch (e) {}
-  if (!l) l = window.name && /^spg:(ru|uk|en)$/.test(window.name) ? window.name.slice(4) : /^uk\b/i.test(navigator.language || '') ? 'uk' : 'ru';
-  return /^(ru|uk|en)$/.test(l) ? l : 'ru';
+  if (!l) l = window.name && /^spg:(ru|uk|en)$/.test(window.name) ? window.name.slice(4) : 'en';   // по умолчанию — английский
+  return /^(ru|uk|en)$/.test(l) ? l : 'en';
 })();
 function setLang(l) {
   try { localStorage.setItem('spgLang', l); } catch (e) {}
@@ -67,6 +67,7 @@ function setLang(l) {
     for (const a of ATTR) attr(n, a);
     for (let c = n.firstChild; c; c = c.nextSibling) walk(c);
     if (n.tagName === 'IMG' && /png\/menu-play\.png/.test(n.getAttribute('src') || '')) n.src = 'png/menu-play-' + LANG + '.png';
+    if (LANG === 'en' && n.tagName === 'IMG' && /png\/menu-bot\.png/.test(n.getAttribute('src') || '')) n.src = 'png/menu-bot-en.png';
   }
   new MutationObserver(list => {
     for (const m of list) {
