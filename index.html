@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шахматы — SuperPermGayms inc.</title>
+<meta name="claude:search" content="Шахматы в браузере: заставка с логотипом студии, меню с кнопкой «Играть», выбор цвета и партия против лёгкого бота. Доска с подсветкой ходов, перетаскиванием фигур, премувами, пат и ничьи. Тёмный интерфейс с горчично-жёлтыми акцентами и зелёными кнопками.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&family=Russo+One&family=Caveat:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="four.css">
+</head>
+<body>
+
+<div id="splash"><img src="png/logo.png" alt="SuperPermGayms inc."></div>
+
+<main id="menu" class="screen">
+  <div class="stage">
+    <img class="mi" style="left:0.000%;top:0.000%;width:54.067%" src="png/menu-left.png" alt="" draggable="false">
+    <button class="mi mb" id="btnPlay" style="left:57.600%;top:9.146%;width:37.133%"><img src="png/menu-play.png" alt="Играть" draggable="false"></button>
+    <img class="mi" style="left:65.467%;top:45.732%;width:21.800%" src="png/menu-bot.png" alt="" draggable="false">
+    <button class="mi mb" id="btnEditor" style="left:58.400%;top:62.561%;width:34.933%"><img src="png/menu-editor.png" alt="Создать позицию" draggable="false"></button>
+    <button class="mi mb" id="btnSettings" style="left:58.800%;top:82.561%;width:33.667%"><img src="png/menu-settings.png" alt="Настройки" draggable="false"></button>
+  </div>
+  <button class="menu4" id="btnFour">⚔ На четверых</button>
+  <button class="menu4 fpb" id="btnFp">👁 1-е лицо</button>
+</main>
+
+<section id="four" class="screen hidden">
+  <div id="fplayers"></div>
+  <div class="ftop"><button data-a="menu">☰</button><div id="fstatus"></div><div id="falarm" class="hidden">🚨 ТРЕВОГА</div></div>
+  <div id="fseason"></div>
+  <div class="fwrap"><div id="fboard"></div><canvas id="fdark"></canvas><canvas id="fglow"></canvas><canvas id="fwx" class="hidden"></canvas></div>
+  <div id="fbar"></div>
+  <div id="fsheet" class="hidden"><div></div></div>
+  <div id="ftoast"></div>
+</section>
+
+<section id="fp" class="screen hidden">
+  <div class="pbarx"><button data-p="menu">☰</button><div id="pstatus"></div><button data-p="map">🗺</button></div>
+  <div id="porder" class="hidden"></div>
+  <div id="pseason"></div>
+  <div class="pwrap"><canvas id="pcv"></canvas><canvas id="pwx" class="hidden"></canvas><div id="pfxl"></div></div>
+  <div class="ffood" id="pfood"></div>
+  <div class="peyes hidden" id="peyes"><button data-p="eye:-1">◀</button><b id="peyename"></b><button data-p="eye:1">▶</button><button data-p="eye:order" id="pback">🎯 к приказу</button></div>
+  <div class="pbarx"><button data-p="left">⟲</button><button data-p="front">⬆ Вперёд</button><button data-p="right">⟳</button><div id="pwhere" style="flex:1;text-align:right"></div></div>
+  <div class="pbarx pking"><button data-p="order" id="pord" class="hidden"></button><button data-p="shop" id="pshop" class="hidden"></button><button data-p="aloud" id="paloud" class="hidden">🗣 Сказал вслух</button></div>
+  <div class="fitems" id="pitems"></div>
+  <div class="pskills" id="pskills"></div>
+  <form id="pform"><input id="pinput" autocomplete="off" placeholder="конь f3 · e2 e4"><button type="submit">Приказ!</button><button type="button" id="pmic" data-p="mic">🎤</button></form>
+  <div id="plog"></div>
+  <div id="pboard" class="hidden"><div><h3 id="pbtitle"></h3><div id="pgrid"></div><button data-p="bcancel" id="pbcancel" class="hidden">✕ Отменить премув</button><button data-p="bclose">Закрыть</button></div></div>
+  <div id="psheet" class="hidden"></div>
+  <div id="ptoast"></div>
+</section>
+
+<section id="setup" class="screen hidden">
+  <div class="panel">
+    <h2>Настройки игры</h2>
+    <div class="label">Режим</div>
+    <div class="seg" id="segMode">
+      <button class="chip on" data-mode="bot">Офлайн · бот</button>
+      <button class="chip" data-mode="hot">Вдвоём · 1 на 1</button>
+      <button class="chip" data-mode="online">Онлайн</button>
+    </div>
+    <div id="levelBox">
+      <div class="label">Бот</div>
+      <div class="seg" id="segLevel">
+        <button class="chip" data-level="dumb">🥔 Ужасный</button>
+        <button class="chip on" data-level="bad">🙂 Плохой · ≈1000</button>
+        <button class="chip" data-level="genius">🧠 Гений</button>
+      </div>
+    </div>
+    <div class="label">Цвет</div>
+    <div class="seg" id="segColor">
+      <button class="chip on" data-color="w"><span class="dot w"></span>Белые</button>
+      <button class="chip" data-color="b"><span class="dot b"></span>Чёрные</button>
+      <button class="chip" data-color="r">🎲 Случайно</button>
+    </div>
+    <div id="onlineBox" class="hidden">
+      <div class="seg" id="segNet" style="margin-top:14px">
+        <button class="chip on" data-net="peer">Комната с кодом</button>
+        <button class="chip" data-net="rtc">Длинный код</button>
+        <button class="chip" data-net="room">Через Claude</button>
+      </div>
+      <div id="netPeer">
+        <button id="btnPeerHost" class="btn">Создать комнату</button>
+        <div class="olrow"><input id="inpPeer" maxlength="6" inputmode="numeric" placeholder="6 цифр" autocomplete="off"><button id="btnPeerJoin" class="btn ghost">Войти</button></div>
+      </div>
+      <div id="netRtc" class="hidden">
+        <div class="label">Я создаю партию</div>
+        <button id="btnRtcHost" class="btn small">1. Создать приглашение</button>
+        <textarea id="rtcOffer" class="rtcta hidden" readonly></textarea>
+        <button id="btnCopyOffer" class="btn small ghost hidden">Скопировать код</button>
+        <div id="rtcAnsWrap" class="hidden">
+          <div class="label">2. Вставь ответ друга</div>
+          <textarea id="rtcAnsIn" class="rtcta" placeholder="код ответа"></textarea>
+          <button id="btnRtcConnect" class="btn small">3. Подключить</button>
+        </div>
+        <div class="label">Меня пригласили</div>
+        <textarea id="rtcOfferIn" class="rtcta" placeholder="вставь код приглашения"></textarea>
+        <button id="btnRtcJoin" class="btn small">Получить ответ</button>
+        <textarea id="rtcAnswer" class="rtcta hidden" readonly></textarea>
+        <button id="btnCopyAnswer" class="btn small ghost hidden">Скопировать ответ</button>
+      </div>
+      <div id="netRoom" class="hidden">
+        <div class="label">Онлайн-комната (нужен аккаунт Claude)</div>
+        <button id="btnCreate" class="btn">Создать комнату</button>
+        <div class="olrow"><input id="inpCode" maxlength="8" placeholder="код комнаты" autocomplete="off"><button id="btnJoin" class="btn ghost">Войти</button></div>
+      </div>
+      <div id="onlineMsg" class="olmsg"></div>
+    </div>
+    <div class="row">
+      <button id="btnBack" class="btn ghost">Назад</button>
+      <button id="btnStart" class="btn">НАЧАТЬ</button>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="screen hidden">
+    <button id="netBtn" class="hidden" title="Интернет">🌐</button>
+    <div id="phone">
+      <div class="pbody">
+        <div class="nbar"><button id="pback">‹</button><button id="phome">⌂</button><span id="purl"></span><button id="pclose">✕</button></div>
+        <form id="psearch"><b>Гугол</b><input id="pq" placeholder="Поиск: банк, хак…" autocomplete="off"></form>
+        <div id="pview"></div>
+        <svg class="crack" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M100 18 L84 26 L70 22 L52 37 L33 34 M84 26 L77 45 L80 62 M100 18 L88 40 L92 70 L85 96 M100 18 L78 8 L60 11 L49 0 M84 26 L92 14 M77 45 L62 52 L58 66 M0 172 L14 166 L22 176 L38 173 M14 166 L9 148 M100 18 L96 2"/>
+          <path d="M92 26 L88 32 L80 33 L75 24 L79 15 L90 11 L96 14 M70 22 L77 45 L88 40 M84 26 L92 26"/>
+        </svg>
+      </div>
+    </div>
+    <button id="mtab" class="hidden">📮 ПОЧТА</button>
+    <div id="mpanel"><div class="mhead"><span>📮 Голубиная почта</span><button id="mclose" class="btn small ghost">✕</button></div><div id="mbody"></div></div>
+    <button id="rtab">🎰 РУЛЕТКА</button>
+    <div id="rpanel">
+      <div class="rhead"><span class="rtitle">★ КОЛЕСО ЧУДЕС ★</span><button id="rclose" class="btn small ghost">✕</button></div>
+      <div id="rbal"></div>
+      <div id="rsides" class="rrow hidden"><button class="btn small ghost" data-c="1">Крутят белые</button><button class="btn small ghost" data-c="-1">Крутят чёрные</button></div>
+      <div class="rwheelbox"><canvas id="rwheel" width="900" height="900"></canvas></div>
+      <button id="rspin">СПИН</button>
+      <div id="rpays" class="rrow"><button class="btn small ghost" data-p="money">10 монет</button><button class="btn small ghost" data-p="shards">3 кристалла</button></div>
+      <div id="rlog"></div>
+      <button id="roddsBtn" class="btn small ghost">ⓘ Шансы</button>
+      <div id="rodds" class="hidden"></div>
+    </div>
+  <div class="gwrap">
+    <div class="gleft">
+      <div class="pbar"><span class="nm" id="nameTop">Бот</span><span class="money" id="moneyTop"><img src="png/money.png" alt="" draggable="false"><b>0</b></span><span class="money shards hidden" id="shardsTop" title="Осколки"><img src="png/shard.png" alt="" draggable="false"><b>0</b></span><span id="foodTop" class="food hidden" title="Сытость короля">🍗<span><i></i></span><b>20</b></span><div class="tray" id="trayTop"></div></div>
+      <div class="bline"><div id="mana" class="hidden"><i></i><b></b></div><div id="blk" class="hidden"></div><div id="bwrap"><div id="cam"><div id="night"></div><div id="board"></div><div id="fx"></div></div><canvas id="pfx" class="hidden"></canvas><div id="phase" class="hidden"></div></div></div>
+      <div class="pbar"><span class="nm" id="nameBottom">Ты</span><span class="money" id="moneyBottom"><img src="png/money.png" alt="" draggable="false"><b>0</b></span><span class="money shards hidden" id="shardsBottom" title="Осколки"><img src="png/shard.png" alt="" draggable="false"><b>0</b></span><span id="foodBottom" class="food hidden" title="Сытость короля">🍗<span><i></i></span><b>20</b></span><div class="tray" id="trayBottom"></div></div>
+      <div class="kingrow"><button id="btnKing" class="kingimg" disabled><img src="png/king-buy.png" alt="" draggable="false"><span class="ki">∞</span><span class="kt">КУПИТЬ</span></button><div id="kingHint"></div></div>
+    </div>
+    <aside class="gside">
+      <div id="status">Твой ход</div>
+      <div id="movelist"></div>
+      <div class="invbox" id="invBot"><div class="invt">Инвентарь соперника</div><div class="invrow" id="botItems"></div><div class="invrow" id="botSkills"></div></div>
+      <div class="invbox" id="invMe"><div class="invt">Твой инвентарь</div><div class="invrow" id="myItems"></div><div class="invrow" id="mySkills"></div><div id="myImpl" class="hidden"></div><div id="myMagic" class="hidden"></div></div>
+      <div class="shoprow"><button id="btnShop" class="btn small">🛒 Магазин</button><button id="btnEx" class="btn small hidden">📈 Биржа</button><button id="btnDebug" class="btn small ghost hidden">🛠</button></div>
+      <button id="btnSync" class="btn small ghost hidden">🔄 Синхронизировать</button>
+      <div class="gbtns">
+        <button id="btnResign" class="btn small ghost">Сдаться</button>
+        <button id="btnMenu" class="btn small ghost">В меню</button>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div id="wheel" class="hidden"><div class="wbox"><h3>Колесо времён года</h3><div class="wwrap"><i class="wptr"></i><svg id="wsvg" viewBox="-100 -100 200 200"></svg></div><p id="wmsg"></p><div id="wbtns"></div><button id="wquit" class="btn small ghost">В меню</button></div></div>
+<div id="tip" class="tip hidden"></div>
+<div id="modal" class="modal hidden"><div class="mbox" id="mbox"></div></div>
+
+<script src="lang_uk.js"></script>
+<script src="lang_en.js"></script>
+<script src="i18n.js"></script>
+<script src="phrases.js"></script>
+<script src="config.js"></script>
+<script src="shop.js"></script>
+<script src="vfx.js"></script>
+<script src="duel.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="online.js"></script>
+<script src="party.js"></script>
+<script src="chess.js"></script>
+<script src="strong.js"></script>
+<script src="roulette.js"></script>
+<script src="magic.js"></script>
+<script src="videos/list.js"></script>
+<script src="tiktok.js"></script>
+<script src="mail.js"></script>
+<script src="internet.js"></script>
+<script src="app.js"></script>
+<script src="four.js"></script>
+<script src="fpskills.js"></script>
+<script src="fpabil.js"></script>
+<script src="fp.js"></script>
+</body>
+</html>

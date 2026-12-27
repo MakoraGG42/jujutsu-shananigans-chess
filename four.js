@@ -1,0 +1,722 @@
+/* =====================================================================
+   РЕЖИМ «НА ЧЕТВЕРЫХ»: поле крестом 14×14, боты на пустых местах.
+   Отдельный от обычной игры движок. Все числа — в RULES ниже.
+   ===================================================================== */
+window.Four = (() => {
+  const RULES = {
+    money: 6, mana: 6, manaMax: 10,
+    hp: { P: 3, N: 5, B: 5, R: 7, Q: 10 }, value: { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 12 },
+    coinChance: .6, coinMax: 8, coinValue: 2, crystalChance: .3, crystalMax: 5,
+    mobCost: 6, mobWait: 3, mobMax: 3, eliteCost: 4, manaCry: 1,                       // мобилизация: цена, ходов до парашюта, контрактов сразу
+    minerMax: 4, coinEvery: 3, crystalEvery: 5,              // шахтёр: монета раз в 3 твоих хода, кристалл раз в 5
+    missileChance: .08, missileFrom: 8, missileRounds: 2,    // ракета: шанс за ход, с какого хода, через сколько кругов упадёт
+    casino: 3,
+    seasonLen: 50,                                            // ходов (любых игроков) на одно время года
+    seasons: { autumn: { day: 16, night: 8 }, winter: { day: 10, night: 14 }, spring: { day: 16, night: 8 }, summer: { day: 18, night: 6 } },
+    coldEvery: 12, blizzardChance: .3, blizzardLen: 6,         // зима: раз в сколько ходов ночью мёрзнут; шанс и длина метели
+    lampRadius: 2,
+    piles: 7, pilesMax: 12, rainChance: .5, puddles: 7, drown: 8,   // осень
+    bees: 5, beesMax: 8, honeyChance: .35,                    // весна
+    food: 15, hungerEvery: 2, desertEvery: 4,
+    redeem: { N: 3, B: 3, R: 5, Q: 8 }, botRedeem: .5           // выкуп из общего банка, в кристаллах (как в основной игре)                  // голод короля (в своих ходах)
+  };
+  const SEASONS = { autumn: { n: 'Осень', ic: '🍂', info: 'Кучи листьев с находками и дожди с лужами: пешка тонет сразу, конь, слон и ладья через пару кругов.' },
+    winter: { n: 'Зима', ic: '❄️', info: 'Длинные ночи со снегом и метелями. Без лампы рядом фигуры мёрзнут.' },
+    spring: { n: 'Весна', ic: '🌸', info: 'Всё цветёт, летают пчёлы: наступишь на пчелу — 1 урон.' },
+    summer: { n: 'Лето', ic: '🌻', info: 'День длинный, ночь короткая. Отдыхаем.' } };
+  const ORDER = ['autumn', 'winter', 'spring', 'summer'];
+  const ITEMS = {                                             // лавка; покупка и использование ход не тратят
+    candle:   { ic: 'candle',   name: 'Свечи ×3',     price: 1, qty: 3, note: 'ночью фигура со свечой видит всё рядом' },
+    lamp:     { ic: 'lamp',     name: 'Лампа',        price: 2, note: 'светит и греет на 2 клетки' },
+    boots:    { ic: 'boots',    name: 'Башмачки ×2',  price: 3, qty: 2, note: 'фигура не утонет в луже' },
+    rake:     { ic: 'rake',     name: 'Грабли',       price: 5, tool: true, note: 'сгрести кучу рядом со своей фигурой, без уколов' },
+    syringe:  { ic: 'syringe',  name: 'Шприц',        price: 0, tool: true, loot: true, note: 'из листьев: 1 урон врагу в 2 клетках по прямой' },
+    potato:   { ic: 'potato',   name: 'Картошка',     price: 2, food: 4, note: '+4 сытости королю' },
+    mushroom: { ic: 'mushroom', name: 'Грибы',        price: 3, food: 6, note: '+6 сытости' },
+    meat:     { ic: 'meat',     name: 'Мясо',         price: 4, food: 9, note: '+9 сытости' },
+    chicken:  { ic: 'chicken',  name: 'Жареная курица', price: 5, food: 14, note: '+14 сытости' }
+  };
+  const SPELLS = {
+    spark: { ic: '⚡', name: 'Искра',         price: 5,  mana: 2, dmg: 1, el: 'bolt',  note: '1 урона' },
+    water: { ic: '💧', name: 'Водяной шар',   price: 5,  mana: 2, dmg: 0, el: 'water', area: 1, note: '3×3: мочит на 2 хода' },
+    cold:  { ic: '❄️', name: 'Посох холода',  price: 14, mana: 4, dmg: 1, el: 'cold',  area: 1, note: '3×3: 1 урона, мокрым 2 и заморозка' },
+    flame: { ic: '🔥', name: 'Посох пламени', price: 12, mana: 5, dmg: 1, el: 'fire',  area: 1, note: '3×3: 1 урона и ещё 1 от огня' },
+    storm: { ic: '🌩️', name: 'Посох грозы',   price: 16, mana: 6, dmg: 4, el: 'bolt',  note: '4 урона одной фигуре' },
+    heal:  { ic: '💚', name: 'Лечение',       price: 6,  mana: 3, dmg: 3, el: 'heal',  note: '+3 здоровья своей' }
+  };
+  const WISHES = {                                            // mr. HandSon✌
+    money:  { ic: '🪙', name: 'Подкинь монет (+8)',            need: 30, cost: 15 },
+    pawn:   { ic: '🪂', name: 'Пришли пешку на парашюте',      need: 45, cost: 20 },
+    mana:   { ic: '💠', name: 'Наполни ману',                  need: 25, cost: 10 },
+    strike: { ic: '⚔️', name: 'Убери вражескую пешку или коня', need: 65, cost: 40 }
+  };
+  const SIDE = [
+    { name: 'Белые', sp: 'w', col: '#f3efe2' }, { name: 'Красные', sp: 'r', col: '#e8463c' },
+    { name: 'Чёрные', sp: 'b', col: '#8a8f9c' }, { name: 'Фиолетовые', sp: 'v', col: '#a660eb' }
+  ];
+  const N = 14, KEY = 'spg-four-v4';
+  const DIR = [[-1, 0], [0, 1], [1, 0], [0, -1]];            // куда ходят пешки каждого цвета
+  const rc = i => [Math.floor(i / N), i % N], at = (r, c) => r * N + c;
+  const valid = (r, c) => r >= 0 && c >= 0 && r < N && c < N && ((r >= 2 && r <= 11 && c >= 2 && c <= 11) || ((r < 2 || r > 11) && c >= 3 && c <= 10) || ((c < 2 || c > 11) && r >= 3 && r <= 10));
+  const CELLS = []; for (let i = 0; i < N * N; i++) if (valid(...rc(i))) CELLS.push(i);
+  const pawnLine = o => Array.from({ length: 8 }, (_, k) => o === 0 ? at(12, 3 + k) : o === 2 ? at(1, 3 + k) : o === 1 ? at(3 + k, 1) : at(3 + k, 12));
+  const startPawn = (o, r, c) => o === 0 ? r === 12 : o === 1 ? c === 1 : o === 2 ? r === 1 : c === 12;
+  const promo = (o, r, c) => o === 0 ? r <= 2 : o === 1 ? c >= 11 : o === 2 ? r >= 11 : c <= 2;
+  const KNIGHT = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
+  const DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]], ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]], ALL = DIAG.concat(ORTH);
+
+  /* вместо смайликов — те же картинки монет и кристаллов, что и в основной игре */
+  const ic = t => String(t).replace(/🪙/g, '<img class="ic" alt="монет" src="png/money.png">').replace(/💜/g, '<img class="ic" alt="кристаллов" src="png/shard.png">');
+  let net = null;                                             // сетевая партия: {p, host, spec}
+  const isH = k => (S.humans || [S.human]).includes(k);
+  const botsHere = () => !net || net.host;
+  let S = null, sel = -1, targets = [], aim = null, timer = 0, root = null, sheet = null, startSeason = 0;
+  const $ = s => root.querySelector(s);
+  const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
+
+  /* ---------- ходы ---------- */
+  function moves(b, i, attackOnly) {
+    const p = b[i], [r, c] = rc(i), out = [];
+    const free = (y, x) => valid(y, x) && !b[at(y, x)];
+    const foe = (y, x) => valid(y, x) && b[at(y, x)] && b[at(y, x)].o !== p.o;
+    if (p.t === 'P') {
+      const [dr, dc] = DIR[p.o], side = dr ? [0, 1] : [1, 0];
+      for (const s of [1, -1]) { const y = r + dr + side[0] * s, x = c + dc + side[1] * s; if (attackOnly ? valid(y, x) : foe(y, x)) out.push(at(y, x)); }
+      if (!attackOnly && free(r + dr, c + dc)) {
+        out.push(at(r + dr, c + dc));
+        if (startPawn(p.o, r, c) && free(r + 2 * dr, c + 2 * dc)) out.push(at(r + 2 * dr, c + 2 * dc));
+      }
+      return out;
+    }
+    const slide = p.t === 'B' ? DIAG : p.t === 'R' ? ORTH : p.t === 'Q' ? ALL : null;
+    if (slide) { for (const [dr, dc] of slide) for (let k = 1; ; k++) { const y = r + dr * k, x = c + dc * k; if (!valid(y, x)) break; const q = b[at(y, x)]; if (!q) { out.push(at(y, x)); continue; } if (q.o !== p.o) out.push(at(y, x)); break; } return out; }
+    for (const [dr, dc] of p.t === 'N' ? KNIGHT : ALL) { const y = r + dr, x = c + dc; if (free(y, x) || foe(y, x)) out.push(at(y, x)); }
+    return out;
+  }
+  const kingAt = (b, o) => CELLS.find(i => b[i] && b[i].o === o && b[i].t === 'K');
+  const threatened = (b, sq, o) => CELLS.some(i => b[i] && b[i].o !== o && moves(b, i, true).includes(sq));
+  const inCheck = (b, o) => { const k = kingAt(b, o); return k != null && threatened(b, k, o); };
+  function legalFrom(i) {
+    const b = S.b, p = b[i]; if (!p || p.frozen > 0) return [];
+    return moves(b, i).filter(to => { const nb = b.slice(); nb[to] = nb[i]; nb[i] = null; return !inCheck(nb, p.o); });
+  }
+  const allLegal = o => { const out = []; for (const i of CELLS) if (S.b[i] && S.b[i].o === o) for (const to of legalFrom(i)) out.push([i, to]); return out; };
+
+  /* ---------- новая партия ---------- */
+  const piece = (o, t) => ({ o, t, candle: 0, boots: 0, sink: 0, hp: RULES.hp[t] || 0, frozen: 0, wet: 0, burn: 0, warm: 0 });
+  function newGame(human, humans) {
+    const b = Array(N * N).fill(null), back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+    for (let k = 0; k < 8; k++) {
+      b[at(13, 3 + k)] = piece(0, back[k]); b[at(0, 3 + k)] = piece(2, back[7 - k]);
+      b[at(3 + k, 0)] = piece(1, back[k]); b[at(3 + k, 13)] = piece(3, back[7 - k]);
+    }
+    for (let o = 0; o < 4; o++) for (const i of pawnLine(o)) b[i] = piece(o, 'P');
+    const four = v => [v, v, v, v];
+    S = { id: Date.now(), human, humans: humans || [human], b, turn: 0, ply: 0, alive: four(true), money: four(RULES.money), cry: four(0), mana: four(RULES.mana), own: [[], [], [], []],
+      contracts: [], miners: [], coins: [], crystals: [], missile: null, favor: four(10), flight: four(null), bank: [], flies: [], fresh: [],
+      start: startSeason, piles: [], puddles: [], bees: [], lamps: [], rain: 0, bliz: 0, honey: 0, food: four(RULES.food), hn: four(0), starve: four(0), inv: [{}, {}, {}, {}], cd: [{}, {}, {}, {}], letters: [[], [], [], []], log: [], last: null, over: null };
+    for (let i = 0; i < 4; i++) { spawn('coins'); }
+    startOfSeason();
+    sel = -1; aim = null; say('Партия началась. Первыми ходят белые.'); save(); render(); next(false);
+  }
+  const save = () => { if (net) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.b && !s.over ? s : null; } catch (e) { return null; } };
+  const say = t => { S.log.unshift(t); S.log.length = Math.min(S.log.length, 30); };
+
+  /* ---------- урон, гибель, выбывание ---------- */
+  function boom(i, ic) {
+    const el = root.querySelector('[data-i="' + i + '"]'); if (!el) return;
+    const r = el.getBoundingClientRect(), e = document.createElement('div');
+    e.className = 'fpop'; e.textContent = ic; e.style.left = r.left + r.width / 2 + 'px'; e.style.top = r.top + r.height / 2 + 'px';
+    document.body.appendChild(e); setTimeout(() => e.remove(), 900);
+  }
+  const bury = p => { if (RULES.redeem[p.t]) S.bank.push(p.t); };        // пешки и короли не выкупаются
+  /* стартовые клетки фигуры этого цвета и пустые соседние */
+  function homeSpots(o, t) {
+    const set = new Set(), back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+    for (let k = 0; k < 8; k++) {
+      if (back[o > 1 ? 7 - k : k] !== t) continue;
+      const [r, c] = rc(o === 0 ? at(13, 3 + k) : o === 2 ? at(0, 3 + k) : o === 1 ? at(3 + k, 0) : at(3 + k, 13));
+      for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) if (valid(y, x) && !S.b[at(y, x)]) set.add(at(y, x));
+    }
+    if (!set.size) {                                          // всё занято — ставим на линию пешек или прямо перед ней
+      const [dr, dc] = DIR[o];
+      for (const i of pawnLine(o)) { const [r, c] = rc(i); for (const j of [i, at(r + dr, c + dc)]) if (!S.b[j]) set.add(j); }
+    }
+    return [...set].filter(i => { const nb = S.b.slice(); nb[i] = piece(o, t); return !inCheck(nb, o); });
+  }
+  function redeem(o, t, i) {
+    const k = S.bank.indexOf(t); if (k < 0 || S.cry[o] < RULES.redeem[t]) return;
+    S.cry[o] -= RULES.redeem[t]; S.bank.splice(k, 1); S.b[i] = piece(o, t); collect(i, o);
+    say('⚰ ' + SIDE[o].name + ' выкупили фигуру из банка'); S.summon = i; S.last = [i]; endTurn();
+  }
+  function summonFx(i) {                                      // крылья и свет, как при выкупе в основной игре
+    const el = root.querySelector('.fc[data-i="' + i + '"]'); if (!el) return;
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, W = r.width;
+    const mk = (tag, css) => { const e = document.createElement(tag); e.style.cssText = 'position:fixed;pointer-events:none;z-index:96;' + css; document.body.appendChild(e); setTimeout(() => e.remove(), 1600); return e; };
+    mk('div', `left:${cx - W * .7}px;top:${cy - W * 6}px;width:${W * 1.4}px;height:${W * 6.5}px;background:linear-gradient(rgba(255,244,170,0),rgba(255,244,170,.75));filter:blur(3px)`).animate([{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 0 }], { duration: 1250, fill: 'forwards' });
+    const w = mk('img', `left:${cx - W * 2}px;top:${cy - W}px;width:${W * 4}px;opacity:0`); w.src = 'png/wings.png';
+    w.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 1, offset: .3 }, { transform: 'scale(.92)', opacity: 1, offset: .5 }, { transform: 'scale(1.12)', opacity: 1, offset: .72 }, { transform: 'scale(1.35)', opacity: 0 }], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
+  }
+  function flyFx() {                                          // монетка и кристалл летят к тому, кто их подобрал
+    for (const f of S.flies.splice(0)) {
+      const el = root.querySelector('.fc[data-i="' + f.i + '"]'), chip = $('#fplayers').children[f.o]; if (!el || !chip) continue;
+      const a = el.getBoundingClientRect(), z = chip.getBoundingClientRect(), sz = a.width * .8, im = document.createElement('img');
+      im.className = 'flycoin'; im.src = 'png/' + f.k + '.png'; im.style.width = im.style.height = sz + 'px'; document.body.appendChild(im);
+      const x0 = a.left, y0 = a.top, x1 = z.right - sz - 20, y1 = z.top + z.height / 2 - sz / 2;
+      im.animate([{ transform: `translate(${x0}px,${y0}px) scale(1)` }, { transform: `translate(${x0}px,${y0 - 30}px) scale(1.4)`, offset: .25 }, { transform: `translate(${x1}px,${y1}px) scale(.5)` }], { duration: 800, easing: 'ease-in-out' }).onfinish = () => im.remove();
+    }
+  }
+  function eliminate(o, why) {
+    if (!S.alive[o]) return;
+    S.alive[o] = false;
+    for (const i of CELLS) if (S.b[i] && S.b[i].o === o) { bury(S.b[i]); S.b[i] = null; }
+    S.contracts = S.contracts.filter(x => x.o !== o); S.miners = S.miners.filter(x => x.o !== o);
+    say('☠ ' + SIDE[o].name + ' выбыли: ' + why); toast('☠ ' + SIDE[o].name + ' выбыли!');
+    const left = [0, 1, 2, 3].filter(k => S.alive[k]);
+    const people = S.humans.filter(k => k >= 0);
+    if (left.length === 1) S.over = people.length > 1 ? 'Победили ' + SIDE[left[0]].name.toLowerCase() + '!' : people.includes(left[0]) ? 'Победа! Остался только ты.' : 'Твой король пал.';
+    else if (!people.some(k => S.alive[k])) S.over = 'Твой король пал.';
+  }
+  function kill(i, by, why) {
+    const p = S.b[i]; if (!p) return;
+    S.b[i] = null; bury(p);
+    if (by != null && by !== p.o) S.money[by] += RULES.value[p.t];
+    if (p.t === 'K') eliminate(p.o, why || 'король убит');
+  }
+  function hurt(i, n, by) {
+    const p = S.b[i]; if (!p || p.t === 'K' || !n) return;
+    p.hp -= n; boom(i, '-' + n); if (p.hp <= 0) kill(i, by);
+  }
+
+  /* ---------- времена года, день и ночь ---------- */
+  const seasonAt = ply => ORDER[(S.start + Math.floor(ply / RULES.seasonLen)) % 4];
+  const season = () => seasonAt(S.ply);
+  const nightAt = ply => { const c = RULES.seasons[seasonAt(ply)]; return (ply % RULES.seasonLen) % (c.day + c.night) >= c.day; };
+  const isNight = () => nightAt(S.ply);
+  const snowing = () => season() === 'winter' && isNight();
+  const near = (a, b, d) => { const [r, c] = rc(a), [y, x] = rc(b); return Math.max(Math.abs(r - y), Math.abs(c - x)) <= d; };
+  const warm = i => S.lamps.some(l => near(l, i, RULES.lampRadius));
+  const canDrown = p => 'PNBR'.includes(p.t);
+  const emptyCells = () => CELLS.filter(i => !S.b[i] && !S.coins.includes(i) && !S.crystals.includes(i) && !S.piles.includes(i) && !S.puddles.includes(i) && !S.bees.includes(i) && !S.lamps.includes(i));
+  function scatter(list, n, max) { const free = emptyCells(); while (n-- > 0 && free.length && list.length < max) list.push(free.splice(rnd(free.length), 1)[0]); }
+  function lit(i) {                                           // видно ли клетку человеку ночью
+    if (S.lamps.some(l => near(l, i, 1))) return true;
+    if (S.bliz > 0) return false;                             // в метель свечи не помогают
+    return CELLS.some(k => S.b[k] && S.b[k].o === S.human && S.b[k].candle && near(k, i, 1));
+  }
+  const hidden = i => isNight() && S.b[i] && S.b[i].o !== S.human && !lit(i);
+  function startOfSeason() {
+    const sn = season(); S.piles = []; S.puddles = []; S.bees = []; S.rain = 0; S.bliz = 0; S.honey = 0;
+    if (sn !== 'winter') S.lamps = [];
+    for (const i of CELLS) if (S.b[i]) S.b[i].sink = 0;
+    say(SEASONS[sn].ic + ' Наступила ' + (sn === 'summer' ? 'пора лета' : SEASONS[sn].n.toLowerCase()) + '. ' + SEASONS[sn].info);
+    if (sn === 'autumn') scatter(S.piles, RULES.piles, RULES.pilesMax);
+    if (sn === 'spring') scatter(S.bees, RULES.bees, RULES.beesMax);
+    S.banner = SEASONS[sn].ic + ' ' + SEASONS[sn].n;
+  }
+  function puddle() { scatter(S.puddles, RULES.puddles, RULES.puddles + 3); say('🌧 Ливень! Появились лужи — в них можно утонуть'); }
+  function world() {                                          // после каждого хода
+    if (S.ply % RULES.seasonLen === 0) { startOfSeason(); return; }
+    const sn = season(), night = isNight(), turned = night !== nightAt(S.ply - 1);
+    if (S.bliz > 0) S.bliz--;
+    if (S.rain > 0 && --S.rain === 0) { S.puddles = []; for (const i of CELLS) if (S.b[i]) S.b[i].sink = 0; say('🌤 Лужи высохли'); }
+    if (turned) say(night ? '🌙 Наступила ночь' : '☀️ Рассвет');
+    if (sn === 'autumn' && turned) {
+      if (!night) scatter(S.piles, RULES.piles, RULES.pilesMax);
+      if (!S.rain && Math.random() < RULES.rainChance) { S.rain = 10; puddle(); }
+    }
+    if (sn === 'winter' && night) {
+      if (turned && Math.random() < RULES.blizzardChance) { S.bliz = RULES.blizzardLen; say('🌨 Метель! Свечи не видно, мороз крепчает'); toast('🌨 Метель!'); }
+      if (S.ply % RULES.coldEvery === 0) for (const i of CELLS) if (S.b[i] && !warm(i)) hurt(i, S.bliz > 0 ? 2 : 1, null);
+    }
+    if (sn === 'spring') {
+      if (turned && !night) { if (Math.random() < RULES.honeyChance) { S.honey = 1; say('🍯 Медовые дни: пчёл очень много!'); const e = document.createElement('div'); e.className = 'honeyban'; e.innerHTML = '🍯 Медовые дни! 🍯<small>сладко, пыльца и очень много пчёл</small>'; document.body.appendChild(e); setTimeout(() => e.remove(), 3200); } else S.honey = 0; }
+      if (!night && Math.random() < (S.honey ? .7 : .25)) scatter(S.bees, 1, S.honey ? RULES.beesMax * 2 : RULES.beesMax);
+    }
+    if (S.puddles.length) for (const i of S.puddles) {
+      const p = S.b[i]; if (!p || !canDrown(p) || p.boots) continue;
+      p.sink++; if (p.t === 'P' || p.sink > RULES.drown) { boom(i, '💧'); say('💧 ' + SIDE[p.o].name + ': фигура утонула'); kill(i, null); }
+    }
+  }
+  function openPile(i, o, raked) {
+    S.piles.splice(S.piles.indexOf(i), 1);
+    const x = Math.random(), inv = S.inv[o]; let t;
+    const give = (k, n) => { inv[k] = (inv[k] || 0) + n; };
+    if (x < .12 && !raked) { t = 'укололся!'; hurt(i, 1, null); }
+    else if (x < .34) { S.money[o] += 3; t = '+3 монеты'; }
+    else if (x < .46) { S.cry[o] += 1; t = '+1 кристалл'; }
+    else if (x < .60) { give('mushroom', 1); t = 'грибы'; }
+    else if (x < .72) { give('candle', 2); t = '2 свечи'; }
+    else if (x < .80) { give('boots', 1); t = 'башмачок'; }
+    else if (x < .84 && !inv.syringe) { inv.syringe = 1; t = 'ЛЕГЕНДАРНЫЙ шприц!'; }
+    else t = 'только листья';
+    say('🍂 ' + SIDE[o].name + ': ' + t); if (o === S.human) toast('🍂 ' + t);
+  }
+  /* цели для предмета */
+  function itemTargets(id, o) {
+    const mine = CELLS.filter(i => S.b[i] && S.b[i].o === o);
+    if (id === 'candle') return mine.filter(i => !S.b[i].candle);
+    if (id === 'boots') return mine.filter(i => !S.b[i].boots && canDrown(S.b[i]));
+    if (id === 'lamp') return CELLS.filter(i => !S.b[i] && !S.lamps.includes(i) && mine.some(k => near(k, i, 1)));
+    if (id === 'rake') return S.piles.filter(i => mine.some(k => near(k, i, 1)));
+    if (id === 'syringe') return CELLS.filter(i => S.b[i] && S.b[i].o !== o && S.b[i].t !== 'K' && !hidden(i) && mine.some(k => { const [r, c] = rc(k), [y, x] = rc(i), a = Math.abs(r - y), d = Math.abs(c - x); return Math.max(a, d) <= 2 && (!a || !d || a === d); }));
+    return [];
+  }
+  function useItem(id, o, i) {
+    const inv = S.inv[o], it = ITEMS[id];
+    if (!inv[id]) return;
+    if (id === 'candle') S.b[i].candle = 1;
+    else if (id === 'boots') { S.b[i].boots = 1; S.b[i].sink = 0; }
+    else if (id === 'lamp') S.lamps.push(i);
+    else if (id === 'rake') { openPile(i, o, true); S.cd[o].rake = 3; }
+    else if (id === 'syringe') { hurt(i, 1, o); S.cd[o].syringe = 4; }
+    if (!it.tool) inv[id]--;
+  }
+  function buyItem(id, o) {
+    const it = ITEMS[id]; if (it.loot || S.money[o] < it.price || (it.tool && S.inv[o][id])) return false;
+    S.money[o] -= it.price; S.inv[o][id] = (S.inv[o][id] || 0) + (it.qty || 1); return true;
+  }
+  function eat(id, o) {
+    if (!S.inv[o][id] || S.food[o] >= RULES.food) return false;
+    S.inv[o][id]--; S.food[o] = Math.min(RULES.food, S.food[o] + ITEMS[id].food); S.starve[o] = 0; return true;
+  }
+  const hungry = o => S.food[o] <= 0;
+
+  /* ---------- действия ---------- */
+  function collect(i, o) {
+    const a = S.coins.indexOf(i); if (a >= 0) { S.coins.splice(a, 1); S.money[o] += RULES.coinValue; S.flies.push({ i, o, k: 'money' }); }
+    const b = S.crystals.indexOf(i); if (b >= 0) { S.crystals.splice(b, 1); S.cry[o] += 1; S.flies.push({ i, o, k: 'shard' }); }
+    S.lamps = S.lamps.filter(x => x !== i);
+    const k = S.bees.indexOf(i); if (k >= 0) { S.bees.splice(k, 1); hurt(i, 1, null); say('🐝 ' + SIDE[o].name + ': пчела ужалила'); }
+    if (S.piles.includes(i) && S.b[i]) openPile(i, o, false);
+  }
+  function doMove(from, to) {
+    const p = S.b[from], cap = S.b[to];
+    if (cap) kill(to, p.o, SIDE[p.o].name + ' взяли короля');
+    S.b[to] = p; S.b[from] = null; p.sink = 0; collect(to, p.o);
+    if (S.b[to] === p && p.t === 'P' && promo(p.o, ...rc(to))) { p.t = 'Q'; p.hp = RULES.hp.Q; say('👑 ' + SIDE[p.o].name + ': пешка стала ферзём'); }
+    S.last = [from, to]; endTurn();
+  }
+  const zone = (i, big) => { if (!big) return [i]; const [r, c] = rc(i), out = []; for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) if (valid(y, x)) out.push(at(y, x)); return out; };
+  function cast(o, id, target) {
+    const s = SPELLS[id]; if (S.mana[o] < s.mana || hungry(o)) return;
+    S.mana[o] -= s.mana; say(s.ic + ' ' + SIDE[o].name + ': ' + s.name);
+    for (const i of zone(target, s.area)) {
+      boom(i, s.ic);
+      const p = S.b[i]; if (!p) continue;
+      if (s.el === 'heal') { if (i === target && p.o === o) p.hp = Math.min(RULES.hp[p.t], p.hp + s.dmg); continue; }
+      if (p.o === o || p.t === 'K') continue;
+      let n = s.dmg;
+      if (s.el === 'water') { p.burn = 0; p.wet = 2; }
+      else if (s.el === 'cold') { p.burn = 0; if (p.wet) { n *= 2; p.wet = 0; if (!p.warm) { p.frozen = 1; p.warm = 3; } } }
+      else if (s.el === 'fire') { if (p.frozen) { n *= 2; p.frozen = 0; p.wet = 2; } else if (p.wet) p.wet = 0; else p.burn = 1; }
+      else { if (p.frozen) { n += 2; p.frozen = 0; } else if (p.wet) { n += 1; p.wet = 0; for (const t of zone(i, 1)) if (t !== i && S.b[t] && S.b[t].o !== o && S.b[t].wet) hurt(t, 1, o); } }
+      hurt(i, n, o);
+    }
+    endTurn();
+  }
+  function mobilize(o, elite) {                             // elite — конь-контрактник за кристаллы
+    const bank = elite ? S.cry : S.money, cost = elite ? RULES.eliteCost : RULES.mobCost;
+    if (hungry(o) || bank[o] < cost || S.contracts.filter(x => x.o === o).length >= RULES.mobMax) return false;
+    bank[o] -= cost; S.contracts.push({ o, left: RULES.mobWait, t: elite ? 'N' : 'P' }); say('📝 ' + SIDE[o].name + ' подписали контракт' + (elite ? ' с конём' : '')); return true;
+  }
+  function drop(o, type) {
+    let free = pawnLine(o).filter(i => !S.b[i]);
+    if (!free.length) { const [dr, dc] = DIR[o]; free = pawnLine(o).map(i => { const [r, c] = rc(i); return at(r + dr, c + dc); }).filter(i => !S.b[i]); }
+    if (!free.length) return false;
+    const i = pick(free); S.b[i] = piece(o, type || 'P'); collect(i, o); S.dropped = i; say('🪂 ' + SIDE[o].name + ': новобранец приземлился'); return true;
+  }
+  function toMine(o, i) {
+    const p = S.b[i]; S.b[i] = null; S.miners.push({ o, hp: p.hp, t: 0 }); say('⛏ ' + SIDE[o].name + ': пешка ушла в шахту');
+  }
+  function recall(o) {
+    const k = S.miners.findIndex(x => x.o === o), free = pawnLine(o).filter(i => !S.b[i]);
+    if (k < 0 || !free.length) return false;
+    const i = pick(free), p = piece(o, 'P'); p.hp = S.miners[k].hp; S.b[i] = p; S.miners.splice(k, 1); return true;
+  }
+
+  /* ---------- конец хода ---------- */
+  function spawn(kind) {
+    const list = S[kind], max = kind === 'coins' ? RULES.coinMax : RULES.crystalMax; if (list.length >= max) return;
+    const free = CELLS.filter(i => !S.b[i] && !S.coins.includes(i) && !S.crystals.includes(i)); if (free.length) { const i = pick(free); list.push(i); S.fresh.push(i); }
+  }
+  function upkeep(o) {                                        // всё, что происходит в конце хода игрока o
+    for (const i of CELLS) {
+      const p = S.b[i]; if (!p || p.o !== o) continue;
+      if (p.burn > 0) { p.burn--; hurt(i, 1); if (!S.b[i]) continue; }
+      for (const k of ['frozen', 'wet', 'warm']) if (p[k] > 0) p[k]--;
+    }
+    if (!S.alive[o]) return;
+    S.mana[o] = Math.min(RULES.manaMax, S.mana[o] + 1);
+    for (const k in S.cd[o]) if (S.cd[o][k] > 0) S.cd[o][k]--;
+    if (++S.hn[o] % RULES.hungerEvery === 0) S.food[o] = Math.max(0, S.food[o] - 1);
+    if (hungry(o) && ++S.starve[o] % RULES.desertEvery === 0) { const pawns = CELLS.filter(i => S.b[i] && S.b[i].o === o && S.b[i].t === 'P'); if (pawns.length) { const i = pick(pawns); boom(i, '🏃'); S.b[i] = null; say('🍗 ' + SIDE[o].name + ': голодная пешка сбежала'); } }
+    for (const m of S.miners) if (m.o === o) { m.t++; if (m.t % RULES.coinEvery === 0) S.money[o]++; if (m.t % RULES.crystalEvery === 0) S.cry[o]++; }
+    for (const c of S.contracts.slice()) if (c.o === o && --c.left <= 0) { if (drop(o, c.t)) S.contracts.splice(S.contracts.indexOf(c), 1); else c.left = 1; }
+    if (S.flight[o] && --S.flight[o].left <= 0) henson(o);
+  }
+  function missiles() {
+    const m = S.missile;
+    if (m) {
+      if (--m.left > 0) return;
+      S.missile = null; say('💥 Ракета упала!'); siren(true);
+      for (const i of m.cells) { boom(i, '💥'); kill(i, null, 'ракета'); S.coins = S.coins.filter(x => x !== i); S.crystals = S.crystals.filter(x => x !== i); }
+    } else if (S.ply >= RULES.missileFrom && Math.random() < RULES.missileChance * (S.ply > 200 ? 2.5 : 1)) {
+      const r = 3 + rnd(7), c = 3 + rnd(7), alive = S.alive.filter(Boolean).length;
+      S.missile = { cells: [at(r, c), at(r, c + 1), at(r + 1, c), at(r + 1, c + 1)], left: alive * RULES.missileRounds };
+      say('🚨 Воздушная тревога! Ракета через ' + RULES.missileRounds + ' круга'); siren(false); toast('🚨 ВОЗДУШНАЯ ТРЕВОГА!');
+    }
+  }
+  function endTurn() {
+    sel = -1; targets = []; aim = null;
+    const o = S.turn; S.ply++;
+    upkeep(o); missiles(); world();
+    if (Math.random() < RULES.coinChance) spawn('coins');
+    if (Math.random() < RULES.crystalChance * (isNight() ? 1.8 : 1)) spawn('crystals');
+    next(true);
+  }
+  /* передаёт ход следующему живому; advance=false — проверить того, чей ход сейчас */
+  function next(advance) {
+    clearTimeout(timer);
+    for (let guard = 0; guard < 8 && !S.over; guard++) {
+      if (advance) do S.turn = (S.turn + 1) % 4; while (!S.alive[S.turn]);
+      advance = true;
+      const o = S.turn;
+      if (allLegal(o).length) break;
+      if (inCheck(S.b, o)) { eliminate(o, 'мат'); continue; }
+      say('⏭ ' + SIDE[o].name + ' пропускают ход'); upkeep(o);
+    }
+    const landed = S.dropped != null;
+    save(); render();
+    if (!S.over && !isH(S.turn) && botsHere()) { const id = S.id; timer = setTimeout(() => { if (S && S.id === id && !root.classList.contains('hidden')) bot(); }, landed ? 1700 : 550); }
+  }
+
+  /* ---------- боты ---------- */
+  const mated = (b, e) => !CELLS.some(i => b[i] && b[i].o === e && !b[i].frozen && moves(b, i).some(to => { const nb = b.slice(); nb[to] = nb[i]; nb[i] = null; return !inCheck(nb, e); }));
+  function bot() {
+    const o = S.turn, b = S.b;
+    if (Math.random() < RULES.botRedeem) for (const t of ['Q', 'R', 'B', 'N']) if (S.bank.includes(t) && S.cry[o] >= RULES.redeem[t]) { const spots = homeSpots(o, t); if (spots.length) return redeem(o, t, pick(spots)); }
+    if (S.food[o] <= 5) { const id = ['chicken', 'meat', 'mushroom', 'potato'].find(k => S.inv[o][k] || S.money[o] >= ITEMS[k].price); if (id && (S.inv[o][id] || buyItem(id, o))) eat(id, o); }
+    if (snowing() && Math.random() < .3 && (S.inv[o].lamp || buyItem('lamp', o))) { const cold = CELLS.filter(i => b[i] && b[i].o === o && !warm(i)); const spots = itemTargets('lamp', o).filter(t => cold.some(k => near(k, t, 1))); if (spots.length) useItem('lamp', o, pick(spots)); }
+    if (S.money[o] >= 8) mobilize(o);
+    if (S.cry[o] >= RULES.eliteCost) mobilize(o, true);
+    if (S.cry[o] > 6 && S.mana[o] < 6) { S.cry[o] -= RULES.manaCry; S.mana[o] = Math.min(RULES.manaMax, S.mana[o] + 5); }
+    if (S.money[o] >= 20 && !S.own[o].includes('storm')) { S.money[o] -= SPELLS.storm.price; S.own[o].push('storm'); say('🧙 ' + SIDE[o].name + ' купили посох грозы'); }
+    if (!hungry(o) && S.own[o].includes('storm') && S.mana[o] >= SPELLS.storm.mana && Math.random() < .8) {
+      const t = CELLS.filter(i => b[i] && b[i].o !== o && b[i].t !== 'K').sort((x, y) => RULES.value[b[y].t] - RULES.value[b[x].t]).find(i => b[i].hp <= 4);
+      if (t != null && !inCheck(b, o)) return cast(o, 'storm', t);
+    }
+    const mine = S.miners.filter(x => x.o === o).length;
+    if (mine < 2 && S.ply > 8 && Math.random() < .07 && !inCheck(b, o)) {
+      const pawns = CELLS.filter(i => b[i] && b[i].o === o && b[i].t === 'P' && startPawn(o, ...rc(i)));
+      for (const i of pawns) { const nb = b.slice(); nb[i] = null; if (!inCheck(nb, o)) { toMine(o, i); return endTurn(); } }
+    }
+    let best = null, bs = -1e9;
+    const danger = S.missile ? S.missile.cells : [];
+    // кого добивать: у кого меньше всего войск, тот и цель
+    const power = e => CELLS.reduce((s, i) => s + (b[i] && b[i].o === e ? RULES.value[b[i].t] : 0), 0);
+    const prey = [0, 1, 2, 3].filter(e => e !== o && S.alive[e]).sort((x, y) => power(x) - power(y))[0], pk = kingAt(b, prey);
+    const dist = i => { const [r, c] = rc(i), [y, x] = rc(pk); return Math.max(Math.abs(r - y), Math.abs(c - x)); };
+    const back = (S.prev || [])[o];
+    for (const [from, to] of allLegal(o)) {
+      const p = b[from], cap = b[to], nb = b.slice(); nb[to] = p; nb[from] = null;
+      let v = Math.random() * .9;
+      if (cap) v += RULES.value[cap.t] * 10;
+      if (threatened(nb, to, o)) v -= RULES.value[p.t] * 8;
+      if (p.t !== 'K' && threatened(b, from, o)) v += RULES.value[p.t] * 6;
+      if (S.bees.includes(to)) v -= 4; if (S.puddles.includes(to) && !p.boots && canDrown(p)) v -= RULES.value[p.t] * 8;
+      if (S.puddles.includes(from) && canDrown(p)) v += 6; if (snowing() && warm(to) && !warm(from)) v += 2;
+      if (S.piles.includes(to)) v += 2;
+      if (S.coins.includes(to)) v += 6; if (S.crystals.includes(to)) v += 5;
+      if (danger.includes(from)) v += RULES.value[p.t] * 7; if (danger.includes(to)) v -= RULES.value[p.t] * 9;
+      if (p.t === 'P') v += .5; if (p.t === 'K') v -= 1.5;
+      for (let e = 0; e < 4; e++) if (e !== o && S.alive[e] && inCheck(nb, e)) v += mated(nb, e) ? 500 : 3;
+      if (pk != null && p.t !== 'K') v += (dist(from) - dist(to)) * (S.ply > 60 ? 1.3 : .4);
+      if (back && back[0] === to && back[1] === from) v -= 5;
+      const [r, c] = rc(to); v += (7 - Math.abs(r - 6.5) - Math.abs(c - 6.5) / 2) * .08;
+      if (v > bs) { bs = v; best = [from, to]; }
+    }
+    if (best) { (S.prev = S.prev || [])[o] = best; doMove(...best); } else endTurn();
+  }
+
+  /* ---------- mr. HandSon✌ и казино ---------- */
+  function henson(o) {
+    const f = S.flight[o], w = WISHES[f.wish]; S.flight[o] = null;
+    const ok = S.favor[o] >= w.need && Math.random() < Math.min(.95, .55 + (S.favor[o] - w.need) / 100);
+    let text = ok ? 'Уважил. Держи.' : S.favor[o] < w.need ? 'Мы ещё не настолько дружим.' : 'Подумал. Нет.';
+    if (ok) {
+      if (f.wish === 'money') S.money[o] += 8;
+      else if (f.wish === 'mana') S.mana[o] = RULES.manaMax;
+      else if (f.wish === 'pawn') { if (!drop(o)) { text = 'Парашюту некуда сесть.'; } }
+      else { const t = CELLS.filter(i => S.b[i] && S.b[i].o !== o && 'PN'.includes(S.b[i].t)); if (t.length) { const i = pick(t); boom(i, '⚔️'); kill(i, null); } }
+      S.favor[o] = Math.max(0, S.favor[o] - w.cost);
+    }
+    S.letters[o].unshift(text); S.letters[o].length = Math.min(S.letters[o].length, 6); if (o === S.human) { pigeon(); toast('🕊️ mr. HandSon✌: ' + text); }
+  }
+  function casino() {
+    const o = S.human; if (S.money[o] < RULES.casino) return toast('Нужно ' + RULES.casino + ' монеты.');
+    S.money[o] -= RULES.casino;
+    const x = Math.random(); let t;
+    if (x < .3) t = '💨 Пусто';
+    else if (x < .55) { S.money[o] += 5; t = '🪙 +5 монет'; }
+    else if (x < .7) { S.cry[o] += 2; t = '💜 +2 кристалла'; }
+    else if (x < .82) { S.mana[o] = RULES.manaMax; t = '💠 Полная мана'; }
+    else if (x < .9) { S.money[o] += 12; t = '💰 ДЖЕКПОТ +12'; }
+    else if (x < .96) t = drop(o) ? '🪂 Бесплатный новобранец' : '🪂 Некуда приземлиться';
+    else { const foes = CELLS.filter(i => { const [r, c] = rc(i); return S.b[i] && S.b[i].o !== o && r >= 2 && r <= 10 && c >= 2 && c <= 10; }); if (!S.missile && foes.length) { const [r, c] = rc(pick(foes)); S.missile = { cells: [at(r, c), at(r, c + 1), at(r + 1, c), at(r + 1, c + 1)], left: S.alive.filter(Boolean).length }; siren(false); t = '🚀 Ты вызвал ракету!'; } else t = '💨 Ракеты заняты'; }
+    say('🎰 ' + t); S.spin = t; save(); render();
+  }
+
+  /* ---------- звук и эффекты ---------- */
+  let ac = null;
+  function siren(hit) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.connect(g); g.connect(ac.destination);
+      if (hit) { o.type = 'sawtooth'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(30, t + .7); g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + .8); o.start(t); o.stop(t + .8); }
+      else { o.type = 'triangle'; o.frequency.setValueAtTime(400, t); for (let i = 0; i < 3; i++) { o.frequency.linearRampToValueAtTime(820, t + i + .5); o.frequency.linearRampToValueAtTime(400, t + i + 1); } g.gain.setValueAtTime(.12, t); g.gain.setValueAtTime(.12, t + 2.8); g.gain.linearRampToValueAtTime(0, t + 3); o.start(t); o.stop(t + 3); }
+    } catch (e) {}
+  }
+  function pigeon() { const e = document.createElement('div'); e.className = 'pigeon'; e.innerHTML = '<span>🕊️</span><i>✉️</i>'; e.style.top = '30%'; document.body.appendChild(e); setTimeout(() => e.remove(), 2600); }
+  function toast(t) { const e = $('#ftoast'); e.innerHTML = ic(t); e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 2200); }
+
+  /* ---------- экран ---------- */
+  const myTurn = () => S && !S.over && S.turn === S.human && !(net && net.spec);
+  const view = i => { let [r, c] = rc(i); for (let k = 0; k < S.human; k++) [r, c] = [N - 1 - c, r]; return [r, c]; };   // своя сторона всегда внизу
+  function mineBox(o) {
+    const n = S.miners.filter(x => x.o === o).length, slot = (o - S.human + 4) % 4;
+    return '<div class="fmine m' + slot + '" style="--c:' + SIDE[o].col + '">' + (S.alive[o] ? '<b>⛏ шахта</b><span>' + '♟'.repeat(n) + '</span><small>' + SIDE[o].name + '</small>' : '<b>☠</b>') + '</div>';
+  }
+  function render() {
+    if (!S || root.classList.contains('hidden')) return;
+    const o = S.human, mt = myTurn(), danger = S.missile ? S.missile.cells : [];
+    $('#fplayers').innerHTML = SIDE.map((s, k) => '<div class="fp' + (S.turn === k && !S.over ? ' on' : '') + (S.alive[k] ? '' : ' dead') + '" style="--c:' + s.col + '"><b>' + (k === o && !(net && net.spec) ? 'Ты' : isH(k) ? '👤' : '🤖') + ' · ' + s.name + '</b><span>' + ic('🪙' + S.money[k] + ' 💜' + S.cry[k]) + '</span></div>').join('');
+    let h = '';
+    for (const i of CELLS) {
+      const [r, c] = rc(i), [vr, vc] = view(i), p = S.b[i];
+      let cls = 'fc ' + ((r + c) % 2 ? 'd' : 'l');
+      if (i === sel) cls += ' sel'; if (targets.includes(i)) cls += ' tg'; if (S.last && S.last.includes(i)) cls += ' last'; if (danger.includes(i)) cls += ' danger';
+      let in_ = '';
+      const night = isNight();
+      if (night && !lit(i)) cls += ' dk';
+      if (night && S.last && S.last.includes(i) && !lit(i)) cls = cls.replace(' last', '');
+      if (S.puddles.includes(i)) in_ += '<i class="pud"></i>';
+      if (p && S.puddles.includes(i) && !p.boots && canDrown(p) && !hidden(i)) cls += ' sink' + Math.min(3, 1 + Math.floor(p.sink / 3));
+      if (p && p.o === S.human && !S.over) cls += ' own';
+      if (S.piles.includes(i) && !p) in_ += '<img class="pile" alt="" src="png/leafpile.png">';
+      if (S.lamps.includes(i)) in_ += '<img class="lamp" alt="" src="png/shop/lamp.png">';
+      if (S.bees.includes(i)) in_ += '<span class="bee">🐝</span>';
+      if (S.coins.includes(i)) in_ += '<img class="fco coin' + (S.fresh.includes(i) ? ' spawn' : '') + '" alt="" src="png/money.png">';
+      if (S.crystals.includes(i)) in_ += '<img class="fco crystal' + (S.fresh.includes(i) ? ' spawn' : '') + '" alt="" src="png/shard.png">';
+      if (p && !hidden(i)) {
+        if (p.candle) in_ += '<span class="candle"><i></i></span>';
+        if (p.boots) in_ += '<img class="boot" alt="" src="png/shop/boots.png">';
+        in_ += '<img class="fpc' + (S.dropped === i ? ' chute' : '') + (p.frozen ? ' ice' : '') + '" alt="" draggable="false" src="png/' + SIDE[p.o].sp + p.t + '.png">';
+        if (p.t !== 'K' && p.hp < RULES.hp[p.t]) in_ += '<u><i style="width:' + p.hp / RULES.hp[p.t] * 100 + '%"></i></u>';
+        const st = (p.frozen ? '🧊' : '') + (p.wet ? '💧' : '') + (p.burn ? '🔥' : ''); if (st) in_ += '<em>' + st + '</em>';
+      }
+      if (S.dropped === i) in_ += '<b class="para">🪂</b>';
+      if (danger.includes(i)) in_ += '<s>' + Math.ceil(S.missile.left / Math.max(1, S.alive.filter(Boolean).length)) + '</s>';
+      h += '<div class="' + cls + '" data-i="' + i + '" style="grid-row:' + (vr + 1) + ';grid-column:' + (vc + 1) + '">' + in_ + '</div>';
+    }
+    $('#fboard').innerHTML = h + [0, 1, 2, 3].map(mineBox).join('');
+    S.dropped = null; S.fresh = [];
+    flyFx(); if (S.summon != null) { summonFx(S.summon); S.summon = null; }
+    paintNight();
+    const sn = season(), night = isNight();
+    let left = 1; while (nightAt(S.ply + left) === night && left < 30) left++;
+    $('#fboard').dataset.season = sn; root.classList.toggle('night', night);
+    const wx = night && sn === 'winter' ? 'snow' : S.rain > 0 ? 'rain' : sn === 'spring' ? (S.honey && !night ? 'honey' : 'petals') : sn === 'autumn' && !night ? 'leaves' : '';
+    if (window.pfxSet) window.pfxSet(wx, S.bliz > 0, $('#fwx'));
+    const wrap = $('.fwrap'); wrap.dataset.season = sn; wrap.classList.toggle('honey', !!S.honey && !night); wrap.classList.toggle('flood', S.rain > 0); wrap.classList.toggle('raining', S.rain > 0);
+    $('#fseason').textContent = SEASONS[sn].ic + ' ' + SEASONS[sn].n + ' · ' + (night ? '🌙 ночь' : '☀️ день') + ' (ещё ' + left + ') · смена через ' + (RULES.seasonLen - S.ply % RULES.seasonLen);
+    if (S.banner) { toast(S.banner); S.banner = null; }
+    $('#falarm').classList.toggle('hidden', !S.missile);
+    $('#fstatus').textContent = S.over ? S.over : mt ? (aim ? (aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
+    const myC = S.contracts.filter(x => x.o === o), myM = S.miners.filter(x => x.o === o).length;
+    const btn = (a, label, off, on) => '<button data-a="' + a + '"' + (off ? ' disabled' : '') + (on ? ' class="on"' : '') + '>' + label + '</button>';
+    $('#fbar').innerHTML = ic('<div class="fres">🪙 ' + S.money[o] + ' · 💜 ' + S.cry[o] + ' · 💠 ' + S.mana[o] + '/' + RULES.manaMax + (myC.length ? ' · 🪂 через ' + myC.map(x => x.left).join(', ') : '') + '</div>' +
+      '<div class="ffood' + (S.food[o] <= 4 ? ' low' : '') + '"><span>🍗</span><div><i style="width:' + S.food[o] / RULES.food * 100 + '%"></i></div><b>' + S.food[o] + '/' + RULES.food + '</b></div>' +
+      '<div class="fbtns">' + btn('mob', '📝 Мобилизация<small>' + RULES.mobCost + ' 🪙</small>', !mt || S.money[o] < RULES.mobCost || myC.length >= RULES.mobMax) +
+      btn('mine', '⛏ В шахту<small>' + myM + '/' + RULES.minerMax + '</small>', !mt || myM >= RULES.minerMax, aim === 'mine') + btn('recall', '↩ Из шахты', !mt || !myM) +
+      btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + '</div>' +
+      '<div class="fitems">' + Object.entries(ITEMS).filter(([id]) => S.inv[o][id]).map(([id, it]) => btn('it:' + id, '<img alt="" src="png/shop/' + it.ic + '.png"><small>' + (it.tool ? (S.cd[o][id] ? '⏳' + S.cd[o][id] : '∞') : '×' + S.inv[o][id]) + '</small>', !mt || (it.tool && S.cd[o][id] > 0), aim === 'it:' + id)).join('') + '</div>' +
+      (S.own[o].length ? '<div class="fspells">' + S.own[o].map(id => btn('sp:' + id, SPELLS[id].ic + '<small>' + SPELLS[id].mana + '💠</small>', !mt || hungry(o) || S.mana[o] < SPELLS[id].mana, aim === id)).join('') + '</div>' : '') +
+      '<div class="flog">' + S.log.slice(0, 4).map(t => '<div>' + t + '</div>').join('') + '</div>');
+    renderSheet();
+    if (S.over) openSheet('over');
+  }
+  /* ночь: тьма с круглыми мягкими пятнами света и тёплое свечение поверх */
+  function paintNight() {
+    const dark = $('#fdark'), glow = $('#fglow'), night = isNight();
+    dark.style.display = glow.style.display = night ? '' : 'none';
+    if (!night) return;
+    const size = dark.clientWidth; if (!size) return;
+    const k = window.devicePixelRatio || 1, u = size / N;
+    const ctx = cv => { cv.width = cv.height = Math.round(size * k); const g = cv.getContext('2d'); g.scale(k, k); return g; };
+    const d = ctx(dark), w = ctx(glow), mid = i => { const [r, c] = view(i); return [(c + .5) * u, (r + .5) * u]; };
+    const spot = (g, x, y, r, stops) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); for (const [at_, col] of stops) gr.addColorStop(at_, col); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    d.fillStyle = 'rgba(3,6,22,.9)';
+    for (const i of CELLS) { const [r, c] = view(i), x = Math.floor(c * u), y = Math.floor(r * u); d.fillRect(x, y, Math.floor((c + 1) * u) - x, Math.floor((r + 1) * u) - y); }
+    const lamps = S.lamps, candles = S.bliz > 0 ? [] : CELLS.filter(i => S.b[i] && S.b[i].o === S.human && S.b[i].candle);
+    d.globalCompositeOperation = 'destination-out';
+    for (const i of lamps.concat(candles)) { const [x, y] = mid(i); spot(d, x, y, u * 2.3, [[0, '#000'], [.5, 'rgba(0,0,0,.96)'], [.68, 'rgba(0,0,0,.7)'], [1, 'rgba(0,0,0,0)']]); }
+    for (const i of S.coins.concat(S.crystals)) { const [x, y] = mid(i); spot(d, x, y, u * .7, [[0, 'rgba(0,0,0,.6)'], [1, 'rgba(0,0,0,0)']]); }
+    d.globalCompositeOperation = 'source-over';
+    w.globalCompositeOperation = 'lighter';
+    for (const i of candles) { const [x, y] = mid(i); spot(w, x, y - u * .2, u * 1.9, [[0, 'rgba(255,170,60,.34)'], [.45, 'rgba(255,120,30,.14)'], [1, 'rgba(255,90,0,0)']]); }
+    for (const i of lamps) { const [x, y] = mid(i); spot(w, x, y, u * 2.2, [[0, 'rgba(255,196,90,.42)'], [.45, 'rgba(255,140,40,.17)'], [1, 'rgba(255,100,0,0)']]); }
+    for (const i of targets) { const [x, y] = mid(i); w.fillStyle = 'rgba(61,242,122,.6)'; w.beginPath(); w.arc(x, y, u * .17, 0, 7); w.fill(); }
+    if (S.missile) for (const i of S.missile.cells) { const [x, y] = mid(i); spot(w, x, y, u * .8, [[0, 'rgba(255,40,30,.8)'], [1, 'rgba(255,0,0,0)']]); }
+  }
+  function openSheet(name) { sheet = name; renderSheet(); }
+  function renderSheet() {
+    const box = $('#fsheet'); box.classList.toggle('hidden', !sheet); if (!sheet) return;
+    const o = S.human, mt = myTurn(); let h = '';
+    const row = (a, ic, name, note, label, off) => '<button class="frow" data-a="' + a + '"' + (off ? ' disabled' : '') + '><i>' + ic + '</i><span><b>' + name + '</b><small>' + note + '</small></span><em>' + label + '</em></button>';
+    if (sheet === 'bank') h = '<h3>Общий банк погибших</h3><p>Здесь павшие фигуры всех цветов. Выкупленная станет твоей и встанет у своего стартового места. Тратит ход. 💜 у тебя: ' + S.cry[o] + '.</p>' +
+      (S.bank.length ? ['Q', 'R', 'B', 'N'].filter(t => S.bank.includes(t)).map(t => row('red:' + t, '<img alt="" src="png/' + SIDE[o].sp + t + '.png">', { Q: 'Ферзь', R: 'Ладья', B: 'Слон', N: 'Конь' }[t], 'в банке: ' + S.bank.filter(x => x === t).length, RULES.redeem[t] + ' 💜', !mt || S.cry[o] < RULES.redeem[t])).join('') : '<p><b>Пока пусто.</b> Пешки и короли сюда не попадают.</p>');
+    if (sheet === 'shop') h = '<h3>🕯 Лавка</h3><p>Монет: ' + S.money[o] + ' · сытость ' + S.food[o] + '/' + RULES.food + '. Ход не тратится; купленное появится под кнопками.</p>' +
+      Object.entries(ITEMS).filter(([, it]) => !it.loot).map(([id, it]) => row('item:' + id, '<img alt="" src="png/shop/' + it.ic + '.png">', it.name, it.note + (S.inv[o][id] && !it.tool ? ' · есть ' + S.inv[o][id] : ''), it.tool && S.inv[o][id] ? 'есть' : it.price + ' 🪙', !mt || S.money[o] < it.price || (it.tool && S.inv[o][id]))).join('');
+    if (sheet === 'magic') h = '<h3>🧙 Лавка Мерлина</h3><p>Монет: ' + S.money[o] + '. Купленное появится под кнопками, колдовство тратит ход.</p>' +
+      row('mana', '💠', '+5 маны', 'за кристалл', RULES.manaCry + ' 💜', !mt || S.cry[o] < RULES.manaCry || S.mana[o] >= RULES.manaMax) +
+      row('elite', '🐴', 'Конь-контрактник', 'прыгнет на парашюте через ' + RULES.mobWait + ' хода', RULES.eliteCost + ' 💜', !mt || S.cry[o] < RULES.eliteCost || S.contracts.filter(x => x.o === o).length >= RULES.mobMax) +
+      Object.entries(SPELLS).map(([id, s]) => row('buy:' + id, s.ic, s.name, s.mana + ' маны · ' + s.note, S.own[o].includes(id) ? 'есть' : s.price + ' 🪙', !mt || S.own[o].includes(id) || S.money[o] < s.price)).join('');
+    if (sheet === 'casino') h = '<h3>🎰 Казино</h3><p class="fbig">' + (S.spin || 'Крути!') + '</p><p>Монет: ' + S.money[o] + '</p>' + row('spin', '🎰', 'Крутить', 'монеты, кристаллы, мана, новобранец, ракета…', RULES.casino + ' 🪙', !mt || S.money[o] < RULES.casino);
+    if (sheet === 'mail') h = '<h3>📮 mr. HandSon✌ 🧢</h3><p>Дружба: ' + '♥'.repeat(Math.ceil(S.favor[o] / 20)) + '♡'.repeat(5 - Math.ceil(S.favor[o] / 20)) + '</p>' +
+      (S.flight[o] ? '<p>🕊️ Голубь в пути, ответ через ходов: ' + S.flight[o].left + '</p>' : Object.entries(WISHES).map(([id, w]) => row('wish:' + id, w.ic, w.name, 'нужна дружба ' + '♥'.repeat(Math.ceil(w.need / 20)), '🕊️', !mt)).join('')) +
+      '<h4>Подношения</h4>' + row('give:coins', '🪙', 'Дать денег', '+ дружба', '5 🪙', !mt || S.money[o] < 5) + row('give:cry', '💜', 'Кристаллы', '+ дружба', '3 💜', !mt || S.cry[o] < 3) +
+      (S.letters[o].length ? '<h4>Письма</h4>' + S.letters[o].map(t => '<div class="fletter">' + t + '</div>').join('') : '');
+    if (sheet === 'menu' && net) h = '<h3>На четверых</h3><button class="frow" data-a="resume"><i>▶</i><span><b>Продолжить партию</b></span></button><button class="frow" data-a="exit"><i>←</i><span><b>Выйти из сетевой игры</b></span></button>';
+    else if (sheet === 'menu') h = '<h3>На четверых</h3><button class="frow" data-a="net"><i>🌐</i><span><b>Играть по сети</b></span></button><p>Выбери цвет. Остальные три стороны займут боты.</p>' + SIDE.map((s, k) => '<button class="frow" data-a="new:' + k + '"><img alt="" src="png/' + s.sp + 'K.png"><span><b>' + s.name + '</b></span></button>').join('') +
+      '<p>С какого времени года начать (дальше по кругу каждые ' + RULES.seasonLen + ' ходов):</p><div class="fsn">' + ORDER.map((k, n) => '<button data-a="season:' + n + '"' + (n === startSeason ? ' class="on"' : '') + '>' + SEASONS[k].ic + '<small>' + SEASONS[k].n + '</small></button>').join('') + '</div><p class="fhelp">Проигрываешь, если тебе поставили мат или убили короля. Побеждает последний. Мобилизация: пешка прыгает на парашюте через ' + RULES.mobWait + ' хода. Шахта: пешка уходит с поля и приносит монеты и кристаллы. Мигающий квадрат 2×2 — туда летит ракета.</p>' + (S && !S.over ? '<button class="frow" data-a="resume"><i>▶</i><span><b>Продолжить партию</b></span></button>' : '') + '<button class="frow" data-a="exit"><i>←</i><span><b>В главное меню</b></span></button>';
+    if (sheet === 'over') h = '<h3>' + S.over + '</h3><button class="frow' + (net && !net.host ? ' hidden' : '') + '" data-a="again"><i>⟲</i><span><b>Новая партия</b></span></button><button class="frow" data-a="exit"><i>←</i><span><b>В главное меню</b></span></button>';
+    if (sheet !== 'menu' && sheet !== 'over') h += '<button class="frow" data-a="close"><i>✕</i><span><b>Закрыть</b></span></button>';
+    box.firstChild.innerHTML = ic(h);
+  }
+  function act(a) {
+    const [k, v] = a.split(':');
+    if (k === 'net') { sheet = null; renderSheet(); return Party.open('four'); }
+    if (k === 'exit') { if (net) return Party.leave(); clearTimeout(timer); sheet = null; if (window.pfxSet) window.pfxSet('', false, $('#fwx')); root.classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); return; }
+    if (k === 'new') { sheet = null; return newGame(+v); }
+    if (k === 'resume') { sheet = null; if (net) return renderSheet(); render(); return next(false); }
+    if (k === 'again') { if (net) { sheet = null; return Party.restart(); } sheet = 'menu'; return renderSheet(); }
+    if (k === 'season') { startSeason = +v; return renderSheet(); }
+    if (k === 'close') { sheet = null; return renderSheet(); }
+    if (k === 'menu') { if (!net) clearTimeout(timer); return openSheet('menu'); }
+    if (!S) return;
+    const o = S.human;
+    if (k === 'magic' || k === 'casino' || k === 'mail' || k === 'shop' || k === 'bank') return openSheet(k);
+    if (!myTurn()) return toast('Сейчас не твой ход.');
+    if (['recall', 'mine', 'sp'].includes(k) && inCheck(S.b, o)) return toast('Сначала уйди из-под шаха.');
+    if (k === 'mob') { if (!mobilize(o) && hungry(o)) toast('Король голодает — никто не идёт служить.'); }
+    else if (k === 'red') {
+      const spots = homeSpots(o, v); if (!spots.length) return toast('У стартового места нет свободной клетки.');
+      sheet = null; sel = -1; aim = a; targets = spots;
+    }
+    else if (k === 'item') { if (buyItem(v, o)) toast(ITEMS[v].name + ' куплено'); }
+    else if (k === 'it') {
+      const id = v; sel = -1;
+      if (ITEMS[id].food) { if (!eat(id, o)) toast('Король сыт.'); aim = null; targets = []; }
+      else { aim = aim === a ? null : a; targets = aim ? itemTargets(id, o) : []; if (aim && !targets.length) { aim = null; toast(id === 'rake' ? 'Рядом нет куч листьев.' : 'Некуда применить.'); } }
+    }
+    else if (k === 'elite') { if (mobilize(o, true)) toast('Конь в пути'); }
+    else if (k === 'mana') { if (S.cry[o] >= RULES.manaCry && S.mana[o] < RULES.manaMax) { S.cry[o] -= RULES.manaCry; S.mana[o] = Math.min(RULES.manaMax, S.mana[o] + 5); } }
+    else if (k === 'mine') { aim = aim === 'mine' ? null : 'mine'; sel = -1; targets = aim ? CELLS.filter(i => { const p = S.b[i]; if (!p || p.o !== o || p.t !== 'P') return false; const nb = S.b.slice(); nb[i] = null; return !inCheck(nb, o); }) : []; }
+    else if (k === 'recall') { if (!recall(o)) return toast('Линия пешек занята.'); sheet = null; return endTurn(); }
+    else if (k === 'sp') { sel = -1; aim = aim === v ? null : v; const s = SPELLS[v]; targets = !aim ? [] : CELLS.filter(i => s.area || (S.b[i] && S.b[i].t !== 'K' && (s.el === 'heal') === (S.b[i].o === o))); }
+    else if (k === 'buy') { const s = SPELLS[v]; if (S.money[o] >= s.price && !S.own[o].includes(v)) { S.money[o] -= s.price; S.own[o].push(v); toast(s.name + ' куплено'); } }
+    else if (k === 'spin') return casino();
+    else if (k === 'wish') { if (!S.flight[o]) { S.flight[o] = { wish: v, left: 2 }; pigeon(); } }
+    else if (k === 'give') { if (v === 'coins' && S.money[o] >= 5) { S.money[o] -= 5; S.favor[o] = Math.min(100, S.favor[o] + 10); pigeon(); } if (v === 'cry' && S.cry[o] >= 3) { S.cry[o] -= 3; S.favor[o] = Math.min(100, S.favor[o] + 12); pigeon(); } }
+    save(); render();
+  }
+  function tap(i) {
+    if (!myTurn()) return;
+    if (aim) {
+      const a = aim, ok = targets.includes(i); aim = null; targets = [];
+      if (!ok) return render();
+      if (a.startsWith('red:')) return redeem(S.turn, a.slice(4), i);
+      if (a.startsWith('it:')) { useItem(a.slice(3), S.turn, i); save(); return render(); }
+      if (a === 'mine') { toMine(S.turn, i); return endTurn(); }
+      return cast(S.turn, a, i);
+    }
+    if (sel >= 0 && targets.includes(i)) return doMove(sel, i);
+    if (S.b[i] && S.b[i].o === S.human) { sel = i; targets = legalFrom(i); } else { sel = -1; targets = []; }
+    render();
+  }
+  function open() {
+    for (const s of document.querySelectorAll('.screen')) s.classList.add('hidden');
+    root.classList.remove('hidden'); S = load() || S;
+    if (!S) { newGame(0); }
+    sheet = 'menu'; clearTimeout(timer); render();
+  }
+  function init() {
+    root = document.getElementById('four'); if (!root) return;
+    document.getElementById('btnFour').onclick = open;
+    window.addEventListener('resize', () => { if (S && !root.classList.contains('hidden')) paintNight(); });
+    root.addEventListener('click', e => {
+      const a = e.target.closest('[data-a]'); if (a) return act(a.dataset.a);
+    });
+    const board = $('#fboard'); let drag = null;
+    const cellAt = (x, y) => { const c = document.elementFromPoint(x, y); const f = c && c.closest('#fboard .fc'); return f ? +f.dataset.i : -1; };
+    const mark = () => { for (const c of board.querySelectorAll('.fc')) { const i = +c.dataset.i; c.classList.toggle('sel', i === sel); c.classList.toggle('tg', targets.includes(i)); } paintNight(); };
+    const stop = () => { if (!drag) return; if (drag.ghost) drag.ghost.remove(); if (drag.img) drag.img.style.opacity = ''; drag = null; };
+    board.addEventListener('pointerdown', e => {
+      const c = e.target.closest('.fc'); stop(); if (!c || !S || e.button > 0) return;
+      const i = +c.dataset.i, own = myTurn() && !aim && S.b[i] && S.b[i].o === S.human;
+      drag = { i, x: e.clientX, y: e.clientY, own, was: sel === i, moved: false, img: own ? c.querySelector('.fpc') : null, w: c.offsetWidth };
+      if (own) { sel = i; targets = legalFrom(i); mark(); }
+    });
+    window.addEventListener('pointermove', e => {
+      if (!drag || !drag.own) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.moved = true;
+      if (!drag.ghost && drag.img) { const g = drag.ghost = document.createElement('img'); g.src = drag.img.src; g.className = 'fghost'; g.style.width = g.style.height = drag.w * 1.6 + 'px'; document.body.appendChild(g); drag.img.style.opacity = '.3'; }
+      if (drag.ghost) { drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY - (e.pointerType === 'touch' ? drag.w : 0) + 'px'; }
+    });
+    window.addEventListener('pointerup', e => {
+      if (!drag) return;
+      const d = drag, to = cellAt(e.clientX, e.clientY); stop();
+      if (!d.own) { if (to === d.i) tap(to); return; }
+      if (d.moved && to !== d.i) { if (targets.includes(to) && myTurn()) doMove(d.i, to); return; }
+      if (d.was) { sel = -1; targets = []; mark(); }           // повторный тап снимает выделение
+    });
+    window.addEventListener('pointercancel', stop);
+  }
+  /* ---------- сеть ---------- */
+  const LOCAL = ['human', 'fresh', 'flies', 'dropped', 'summon', 'banner', 'spin'];
+  const colorsFor = k => k === 2 ? [0, 2] : k === 3 ? [0, 1, 2] : [0, 1, 2, 3];
+  function show() { for (const s of document.querySelectorAll('.screen')) s.classList.add('hidden'); root.classList.remove('hidden'); }
+  function kick() { clearTimeout(timer); if (S && !S.over && !isH(S.turn) && botsHere()) { const id = S.id; timer = setTimeout(() => { if (S && S.id === id && net) bot(); }, 700); } }
+  Party.register('four', {
+    get() { if (!net || !S || !S.net) return null; const s = {}; for (const k in S) if (!LOCAL.includes(k)) s[k] = S[k]; return { s }; },
+    writer(s) { const i = s.humans.indexOf(s.turn); return i < 0 ? 1 : i + 1; },
+    start(k, opts, who) {
+      net = who; show(); sheet = null; const c = colorsFor(k);
+      S = null; newGame(c[0], c); S.net = true; render();
+    },
+    apply(m, who) {
+      net = who; const s = m.s, fresh = !S || S.id !== s.id;
+      if (fresh) { S = { fresh: [], flies: [], dropped: null, summon: null, banner: null, spin: null }; sheet = null; show(); }
+      const turn = S.turn, rocket = !!S.missile, last = S.log && S.log[0];
+      Object.assign(S, s);
+      S.human = who.spec ? 0 : s.humans[who.p - 1];
+      if (fresh || turn !== S.turn) { sel = -1; targets = []; aim = null; if (sheet && sheet !== 'menu') sheet = null; }
+      render();
+      if (!fresh && rocket !== !!S.missile) siren(rocket);
+      if (!fresh && S.log[0] !== last && !S.over) toast(S.log[0]);
+      kick();
+    },
+    drop(p) {
+      if (!S) return null;
+      const color = S.humans[p - 1], id = S.id; S.humans[p - 1] = -1; render(); kick();
+      return () => { if (S && S.id === id) { S.humans[p - 1] = color; clearTimeout(timer); render(); kick(); } };
+    },
+    back() { sheet = 'menu'; renderSheet(); },
+    leave() { net = null; clearTimeout(timer); sheet = null; S = null; if (window.pfxSet) window.pfxSet('', false, $('#fwx')); root.classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); }
+  });
+  init();
+  return { open, state: () => S, newGame, rules: RULES, items: ITEMS, seasons: SEASONS };
+})();
