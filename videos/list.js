@@ -15,7 +15,7 @@ window.TIKTOK_FILES = [
   'https://www.tiktok.com/@ucybilp/video/7511108846128073990',
   'https://www.tiktok.com/@ssproutyy/video/7710255118674971912',
   'https://www.tiktok.com/@ucybilp/video/7493969930732276998',
-  https://www.tiktok.com/@sho34505/video/7717730148606364929',
+  'https://www.tiktok.com/@sho34505/video/7717730148606364929',
   'https://www.tiktok.com/@tyr0x0/video/7691065155517418804',
   'https://www.tiktok.com/@anys_69/video/7709024708175449365',
   'https://www.tiktok.com/@rmeni_/video/7718469549607128338',
