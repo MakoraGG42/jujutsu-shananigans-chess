@@ -3,7 +3,7 @@
    МЕЖДУ кавычками. Кавычки и запятые не удалять.
    Пример:  server: 'relay1.expressturn.com:3478',  */
 window.TURN_SERVER = {
-  server:   '',
-  username: '',
-  password: '',
+  server:   'free.expressturn.com:3478',
+  username: '000000002113823959',
+  password: '+gWMGXJfYNsBMHLoUH+l9SIecXk=',
 };
