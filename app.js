@@ -268,6 +268,9 @@
   const NOPEER = 'Комнаты с кодом работают на своём сайте (например, GitHub Pages). Здесь связь с сервером закрыта.';
   const peerErr = r => r.err === 'unavailable-id' ? 'Такой код уже занят, нажми ещё раз.' : r.err === 'peer-unavailable' ? 'Комнаты с таким кодом нет. Проверь код.' : NOPEER;
   const helloLoop = () => { clearInterval(NET.helloT); NET.helloT = setInterval(() => { if (NET.started) { clearInterval(NET.helloT); return; } Net.send('hello', {}); }, 800); Net.send('hello', {}); };
+  const relayShow = () => { $('#relayNote').textContent = Net.relayNote(); };
+  relayShow(); Net.relayCheck.then(relayShow);
+  const NOLINK = 'Не получается соединить устройства. Нужен посредник: смотри README, раздел про turn.js.';
   $('#btnPeerHost').onclick = async () => {
     if (!Net.peerAvailable()) { olMsg(NOPEER); return; }
     const code = String(100000 + (window.crypto ? crypto.getRandomValues(new Uint32Array(1))[0] % 900000 : Math.floor(Math.random() * 900000))), c = setup.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : setup.color;
@@ -284,6 +287,7 @@
     olMsg('Подключаюсь…');
     const r = await Net.peerJoin(code); if (!r.ok) { olMsg(peerErr(r)); return; }
     netWire(false);
+    setTimeout(() => { if (!NET.started && Net.peers() < 2) olMsg(NOLINK); }, 20000);
     Net.on('_peeropen', helloLoop);
     Net.on('_peererr', e => { if (!NET.started) olMsg(peerErr({ err: e.type })); });
   };

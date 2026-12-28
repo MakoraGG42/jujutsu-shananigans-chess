@@ -1683,4 +1683,9 @@
 "Выйти из сетевой игры":"Leave the online game",
 "ходит друг…":"friend is moving…",
 "король друга думает…":"friend's king is thinking…",
-"исполнитель ходит…":"the performer is moving…"};
+"исполнитель ходит…":"the performer is moving…",
+"Посредник не настроен (turn.js): из разных домов может не соединиться.":"No relay set up (turn.js): may not connect from different homes.",
+"Посредник работает ✅":"Relay is working ✅",
+"Посредник не отвечает ❌ Проверь turn.js.":"Relay is not responding ❌ Check turn.js.",
+"Проверяю посредника…":"Checking the relay…",
+"Не получается соединить устройства. Нужен посредник: смотри README, раздел про turn.js.":"Cannot connect the devices. A relay is needed: see README, the turn.js section."};

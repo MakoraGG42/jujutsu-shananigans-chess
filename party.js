@@ -161,7 +161,7 @@ window.Party = (() => {
     conn.on('data', d => { heard = Date.now(); rx(d); });
     conn.on('open', () => { heard = Date.now(); });
     conn.on('close', () => { if (up === conn) down(); });
-    setTimeout(() => { if (up === conn && !conn.open && !started) { quit(); say('Комната не отвечает.'); } }, 12000);
+    setTimeout(() => { if (up === conn && !conn.open && !started) { quit(); say('Не получается соединить устройства. Нужен посредник: смотри README, раздел про turn.js.'); view = ''; paint(); } }, 20000);
   }
   function begin() {
     if (!me || !me.host || n < 2) return;
@@ -195,7 +195,7 @@ window.Party = (() => {
       });
       box.addEventListener('keydown', e => e.stopPropagation());
     }
-    box.classList.add('on'); paint();
+    box.classList.add('on'); paint(); Net.relayCheck.then(paint);
   }
   function close() { if (box) box.classList.remove('on'); }
   function paint() {
@@ -215,7 +215,7 @@ window.Party = (() => {
       } else h += '<p>Ждём, пока хозяин комнаты начнёт…</p>';
     }
     const typed = box.querySelector('#ptyCode') ? box.querySelector('#ptyCode').value : '';
-    box.innerHTML = '<div>' + h + (msg ? '<p class="ptymsg">' + msg + '</p>' : '') + b('x', 'Назад', 'ghost') + '</div>';
+    box.innerHTML = '<div>' + h + (msg ? '<p class="ptymsg">' + msg + '</p>' : '') + '<p class="ptyhint">' + Net.relayNote() + '</p>' + b('x', 'Назад', 'ghost') + '</div>';
     if (typed && box.querySelector('#ptyCode')) box.querySelector('#ptyCode').value = typed;
   }
   return { register: (m, a) => { adapters[m] = a; }, open, leave, restart, active: () => !!me && started };

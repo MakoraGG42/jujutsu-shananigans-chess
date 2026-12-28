@@ -50,6 +50,29 @@
   /* ---- второй транспорт: прямое соединение (WebRTC) без аккаунтов. Обмен «кодами» вручную (через мессенджер) ---- */
   let pc = null, dc = null, rtcOpen = false;
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+  /* свой посредник из turn.js: без него устройства из разных сетей часто не соединяются */
+  const tc = window.TURN_SERVER || {}, host = String(tc.server || '').trim().replace(/^turns?:/, '');
+  let relay = null;
+  if (host && tc.username && tc.password) {
+    relay = { urls: ['turn:' + host, 'turn:' + host + '?transport=tcp'], username: String(tc.username).trim(), credential: String(tc.password).trim() };
+    ICE.iceServers.push(relay);
+  }
+  // серверы-посредники, вшитые в PeerJS, больше не работают — даём свой список
+  if (!window.PEER_OPTS) window.PEER_OPTS = { config: { iceServers: ICE.iceServers, sdpSemantics: 'unified-plan' } };
+  const NOTE = { none: 'Посредник не настроен (turn.js): из разных домов может не соединиться.', ok: 'Посредник работает ✅', bad: 'Посредник не отвечает ❌ Проверь turn.js.', wait: 'Проверяю посредника…' };
+  let relayState = relay ? 'wait' : 'none';
+  const relayNote = () => NOTE[relayState];
+  const relayCheck = new Promise(res => {
+    if (!relay || typeof RTCPeerConnection === 'undefined') return res(relayState);
+    let t = null, test = null;
+    const fin = s => { if (relayState !== 'wait') return; relayState = s; clearTimeout(t); try { test.close(); } catch (e) {} res(s); };
+    try {
+      test = new RTCPeerConnection({ iceServers: [relay], iceTransportPolicy: 'relay' });
+      test.onicecandidate = e => { if (e.candidate && / typ relay/.test(e.candidate.candidate)) fin('ok'); };
+      test.createDataChannel('x'); test.createOffer().then(o => test.setLocalDescription(o)).catch(() => fin('bad'));
+      t = setTimeout(() => fin('bad'), 10000);
+    } catch (e) { fin('bad'); }
+  });
   function rtcInit() {
     rtcClose();
     pc = new RTCPeerConnection(ICE);
@@ -209,5 +232,5 @@
     });
     return txChain;
   }
-  window.Net = { clean, peerAvailable, peerHost, peerJoin, sendViewers, viewerCount: () => viewers.size, rtcAvailable, rtcHost, rtcAccept, rtcJoin, available, open, close, send, sendBig, peers, on(t, fn) { handlers[t] = fn; }, off(t) { delete handlers[t]; } };
+  window.Net = { relayNote, relayCheck, clean, peerAvailable, peerHost, peerJoin, sendViewers, viewerCount: () => viewers.size, rtcAvailable, rtcHost, rtcAccept, rtcJoin, available, open, close, send, sendBig, peers, on(t, fn) { handlers[t] = fn; }, off(t) { delete handlers[t]; } };
 })();
