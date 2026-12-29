@@ -205,6 +205,12 @@
 .aquake{border-radius:50%;border:8px solid #c8601a;box-shadow:0 0 30px #ff8a1a,inset 0 0 40px #b3301b;box-sizing:border-box}
 .fdive{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:flex;gap:10px}.fdive button{padding:14px 18px;border:2px solid #ffb020;border-radius:12px;background:#7a1d05;color:#fff;font:800 15px sans-serif;box-shadow:0 0 18px #ff5a00aa;white-space:nowrap}
 #four.night .fc.solarf{box-shadow:inset 0 0 0 100px #fff1b01f,inset 0 0 12px #fff6c2;animation:none}
+.fc.infested{box-shadow:inset 0 0 0 3px #e0121a,inset 0 0 18px #ff0000cc;animation:infp .9s ease-in-out infinite alternate}@keyframes infp{to{box-shadow:inset 0 0 0 2px #8e0a0a,inset 0 0 30px #ff2a1aee}}
+.fc .guest{position:absolute;right:-6%;top:-6%;width:46%;height:46%;z-index:5;pointer-events:none;border-radius:50%;background:#5a0505ee;border:2px solid var(--c);display:flex;align-items:center;justify-content:center;font-size:calc(var(--fs)/14*.22);box-sizing:border-box}.fc .guest img{width:90%;height:90%;object-fit:contain}
+.ablood{border-radius:50% 50% 55% 45%;background:radial-gradient(closest-side,#ff3020,#a00808 70%,#6a0000)}
+.amist{border-radius:50%;background:radial-gradient(closest-side,#c00c0ccc,#8a000088 45%,#0000 75%)}
+.asunder{border-radius:50%;border:5px solid #0000;border-top-color:#ff2a2a;border-bottom-color:#2f9bff;box-shadow:0 0 18px #ff2a2a88,inset 0 0 18px #2f9bff88;box-sizing:border-box}
+.asoul{border-radius:50%}.asoul.red{background:radial-gradient(closest-side,#fff,#ff5040 35%,#e0000088 65%,#0000)}.asoul.blue{background:radial-gradient(closest-side,#fff,#5ac8ff 35%,#0050e088 65%,#0000)}
 #four.wdesk{display:grid;--side-l:clamp(170px,17vw,230px);--side-r:clamp(220px,22vw,300px);--fs:max(340px,min(calc(100vh - 318px - var(--fs-cut,0px)),calc(100vw - var(--side-l) - var(--side-r) - 60px),760px));grid-template-columns:var(--side-l) var(--fs) var(--side-r);grid-template-rows:repeat(7,auto) 1fr;column-gap:16px;justify-content:center;align-content:start;justify-items:stretch}
 #four.wdesk.hidden{display:none}
 #four.wdesk #fplayers{grid-area:1/2}#four.wdesk .ftop{grid-area:2/2}#four.wdesk #fseason{grid-area:3/2}#four.wdesk .fwrap{grid-area:4/2}

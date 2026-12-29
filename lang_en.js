@@ -1780,5 +1780,13 @@
 "огненный клон короля в 3 клетках от фигуры, только один, ход не тратит. В комплекте Activate Fire Remnant":"a fiery king clone within 3 squares of your piece, only one, does not use your turn. Comes with Activate Fire Remnant",
 "фигура летит к клону и взрывает его: 2 урона вокруг. Тратит ход":"your piece flies to the clone and detonates it: 2 damage around. Uses your turn",
 "огненный клон короля в 3 клетках от фигуры, по одному за ход (не тратя ход), до 3 штук. В комплекте Activate Fire Remnant":"a fiery king clone within 3 squares of your piece, one per turn (does not use the turn), up to 3. Comes with Activate Fire Remnant",
-"фигура летит по клонам и взрывает их: 2 урона вокруг, после каждого можно остаться. Тратит ход":"your piece flies to each clone and detonates it: 2 damage around, you may stop after any of them. Uses your turn"
+"фигура летит по клонам и взрывает их: 2 урона вокруг, после каждого можно остаться. Тратит ход":"your piece flies to each clone and detonates it: 2 damage around, you may stop after any of them. Uses your turn",
+"фигура залезает в соседнюю и лечится на 1 за ход. Выход не тратит ход: 2 урона, а при остатке в 1 хп разрывает":"your piece crawls into an adjacent one and heals 1 per turn. Leaving does not use the turn: 2 damage, and if 1 hp would remain the host is torn apart",
+"своя фигура меняется процентом здоровья с любой фигурой в 2 клетках":"your piece swaps health percentage with any piece within 2 squares",
+"Infest: в кого залезть":"Infest: pick a host",
+"Sunder: с кем обменяться":"Sunder: who to swap with",
+"Вылезти":"Burst out",
+"выйти":"leave",
+"фигура вылезла из носителя":"a piece burst out of its host",
+"Носитель сейчас в воздухе.":"The host is in the air right now."
 };
