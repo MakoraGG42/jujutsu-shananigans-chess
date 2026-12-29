@@ -139,3 +139,23 @@
 .peyes button{border:0;border-radius:10px;background:#4a3820;color:#fff;font-weight:900;font-size:16px;padding:7px 16px;cursor:pointer}.peyes b{color:#ffd84a;min-width:140px;text-align:center}.peyes #pback{font-size:13px;background:#1f5f99}.peyes #pback.hidden{display:none}
 .bc.ofrom{box-shadow:inset 0 0 0 4px #3caaff,inset 0 0 12px #3caaff}.bc.oto{box-shadow:inset 0 0 0 4px #ffbe14,inset 0 0 14px #ffbe14}
 .pskills.abil .on{background:#4a7a1e;border-color:#fff;box-shadow:0 0 10px #7fdc3a}
+
+/* ===== дота: фигуры на веере, реквием ===== */
+.fc .fair{position:absolute;left:0;top:-38%;width:100%;height:100%;object-fit:contain;z-index:4;pointer-events:none;animation:airhop .8s ease-in-out infinite alternate;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #9fe0ff)}@keyframes airhop{from{transform:translateY(0) rotate(-10deg)}to{transform:translateY(-12%) rotate(10deg)}}
+.fc .torn{position:absolute;left:0;right:0;bottom:-4%;z-index:3;text-align:center;font-size:calc(var(--fs)/14*.34);pointer-events:none;line-height:1;opacity:.8}.fc .torn b{position:absolute;right:0;bottom:0;font-size:10px;color:#fff;text-shadow:0 0 3px #000}
+.fc u.hi{top:0;bottom:auto;z-index:5}
+.fc.armed{animation:armed .7s ease-in-out infinite alternate}@keyframes armed{from{box-shadow:inset 0 0 4px 2px #ff2a1a}to{box-shadow:inset 0 0 14px 6px #ff2a1a}}
+.soul{position:fixed;z-index:110;width:46px;height:13px;pointer-events:none;transform-origin:85% 50%;border-radius:40% 60% 60% 40%/50%;background:radial-gradient(ellipse at 82% 50%,#ffb3a0 0 8%,#d3120a 20%,#1a0000 42%,transparent 62%),linear-gradient(90deg,transparent,rgba(20,0,0,.85) 55%,rgba(200,20,10,.7));filter:drop-shadow(0 0 6px #ff2a10)}
+.rvortex{position:fixed;z-index:109;pointer-events:none;border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,.85) 0 10%,rgba(120,0,0,.6) 22%,rgba(30,0,0,.45) 45%,transparent 70%),conic-gradient(from 0deg,transparent,rgba(255,40,20,.25),transparent,rgba(255,40,20,.25),transparent)}
+.bsoul{display:inline-block;width:.75em;height:.75em;margin-right:3px;border-radius:50% 50% 50% 0;background:#000;border:1px solid #ff3b2a;box-shadow:0 0 5px #ff3b2a}
+.fbtns button[data-a=dota]{grid-column:1/-1;background:#5a1d1d}.fitems button span{font-size:22px;line-height:28px}
+/* ===== пауза и минута на ход ===== */
+#pzbox{position:fixed;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:400;display:flex;gap:6px;align-items:center}
+#pzbtn,#pzclock{border:1px solid #fff6;border-radius:18px;background:#000b;color:#fff;font-weight:900;font-size:15px;padding:7px 12px}
+#pzbtn{cursor:pointer}#pzbtn.hidden,#pzclock.hidden,#pzlayer [data-z].hidden{display:none}
+#pzclock.low{background:#b3261e;animation:fblink .6s steps(2) infinite}
+#pzlayer{position:fixed;inset:0;z-index:390;display:none;align-items:center;justify-content:center;background:rgba(90,90,90,.45);backdrop-filter:grayscale(1) brightness(.6);-webkit-backdrop-filter:grayscale(1) brightness(.6)}
+#pzlayer.on{display:flex}#pzlayer>div{display:flex;flex-direction:column;gap:10px;align-items:center;color:#fff}
+#pzlayer b{font-size:26px;letter-spacing:2px}#pzlayer button{border:1px solid #fff8;border-radius:12px;background:#000a;color:#fff;font-weight:800;padding:10px 22px;cursor:pointer;min-width:200px}
+.pzmsg{position:fixed;left:0;right:0;bottom:18%;z-index:410;text-align:center;color:#fff;font-size:15px;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;animation:pzup 2.6s ease-out forwards}
+@keyframes pzup{0%{transform:translateY(16px);opacity:0}12%{opacity:1}65%{opacity:1}100%{transform:translateY(-70px);opacity:0}}

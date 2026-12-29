@@ -11,6 +11,7 @@
    Чтобы добавить миниигру — допиши объект в массив GAMES внизу (id, title, hint, play).
    ===================================================================== */
 (function () {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   'use strict';
   const CFG = Object.assign({
     rounds: 3, winsNeeded: 2,
@@ -141,7 +142,7 @@
       }
       const mk = side => ({ side, x: 1, lane: 1, d: 0, slow: 1, hits: 0, inv: 0, hitRows: new Set(), ai: { row: -1 }, nextMove: 0 });
       const R = { L: mk('L'), R: mk('R') };
-      let T = -1.2, last = performance.now(), over = null, overAt = 0, shakeT = 0, raf = 0, done = false;
+      let T = -1.2, last = Pause.now(), over = null, overAt = 0, shakeT = 0, raf = 0, done = false;
       const move = (r, d) => { r.lane = Math.max(0, Math.min(2, r.lane + d)); };
       const onKey = e => {
         if (!c.human || over) return;

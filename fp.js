@@ -4,6 +4,7 @@
    2 стороны — доска 8×8, 3–4 стороны или команды — крест 14×14.
    ===================================================================== */
 window.FP = (() => {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const SIDE = [
     { name: 'Белые', sp: 'w', col: '#f3efe2' }, { name: 'Красные', sp: 'r', col: '#e8463c' },
     { name: 'Чёрные', sp: 'b', col: '#8a8f9c' }, { name: 'Фиолетовые', sp: 'v', col: '#a660eb' }
@@ -111,7 +112,7 @@ window.FP = (() => {
   function fall() {                                             // ночью с неба падают кристаллы
     const R = RULES(); if (!isNight() || G.crystals.length >= (small() ? 3 : R.crystalMax) || Math.random() >= (small() ? .55 : R.crystalChance + .2)) return;
     const free = emptyCells(); if (!free.length) return;
-    const i = pick(free); G.crystals.push(i); G.fell[i] = performance.now();
+    const i = pick(free); G.crystals.push(i); G.fell[i] = Pause.now();
   }
   const say = t => { G.log.unshift(t); G.log.length = Math.min(G.log.length, 20); };
   const isHuman = o => G.humans.includes(o);
@@ -203,7 +204,7 @@ window.FP = (() => {
     collect(to, o);
     const nb = after(G.b, from, to);
     const ep = p.t === 'P' && (Math.abs(y - r) === 2 || Math.abs(x - c) === 2) ? { sq: at((r + y) / 2, (c + x) / 2), pawn: to, o } : null;
-    G.anim = { to, from, t0: performance.now() }; G.b = nb; G.ep = ep; G.last = [from, to]; G.quiet = taken || p.t === 'P' ? 0 : G.quiet + 1;
+    G.anim = { to, from, t0: Pause.now() }; G.b = nb; G.ep = ep; G.last = [from, to]; G.quiet = taken || p.t === 'P' ? 0 : G.quiet + 1;
     const dark = isNight() && !isHuman(o) && !lit(to) || isNight() && G.humans.length > 1;
     say(SIDE[o].name + (dark ? ': ход в темноте' : ': ' + PNAME[p.t] + ' ' + name(from) + ' → ' + name(to)) + (taken ? ', взят(а) ' + PNAME[taken.t] : ''));
     if (full && !possible) { say('🤷 Приказ был невозможным'); toast('🤷 Приказ был невозможным'); }
@@ -432,7 +433,7 @@ window.FP = (() => {
   function order(text, mv) {
     const o = G.turn; G.order = { text, mv }; G.sel = -1; G.targets = []; G.aim = null; G.shop = false;
     say('👑 ' + SIDE[o].name + (isNight() ? ': приказ отдан' : ': приказ «' + text + '»'));
-    if (G.duo[o] === 'two') { G.phase = 'hand'; guard = performance.now(); handEye(); banner(); } else { G.phase = 'bot'; }
+    if (G.duo[o] === 'two') { G.phase = 'hand'; guard = Pause.now(); handEye(); banner(); } else { G.phase = 'bot'; }
     $('#pinput').value = ''; hud(); schedule();
   }
 
@@ -463,7 +464,7 @@ window.FP = (() => {
     flyEl.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (!G.fly) return;
-      G.fly.hp--; VFX.hitSound(.6 + (8 - G.fly.hp) * .1); guard = performance.now();
+      G.fly.hp--; VFX.hitSound(.6 + (8 - G.fly.hp) * .1); guard = Pause.now();
       const svg = flyEl.querySelector('svg'), k = 1 + (8 - G.fly.hp) * .06;   // раздувается перед тем, как лопнуть
       svg.style.transform = 'scale(' + k + ')'; VFX.shake(svg.parentNode, 9, 220);
       flyEl.querySelector('i').style.width = G.fly.hp / 8 * 100 + '%';
@@ -528,7 +529,7 @@ window.FP = (() => {
     $('#pbcancel').classList.toggle('hidden', !G.pre);
   }
   function choose(from, to) {
-    guard = performance.now();
+    guard = Pause.now();
     bsel = -1; btg = [];
     if (myTurn()) {
       if (flyBlock()) return closeBoard();
@@ -569,7 +570,7 @@ window.FP = (() => {
       if (!drag) return;
       const d = drag, to = cellAt(e.clientX, e.clientY); stopDrag();
       if (!G || !G.board) return;
-      if (G.use) { if (to === d.i && G.use.cells.includes(to) && myTurn()) { const u = G.use; guard = performance.now(); if (!u.skill) closeBoard(); if (u.skill) SK.pick(to); else if (u.red) redeem(u.red, to); else { useItem(u.id, G.turn, to); hud(); } } return; }
+      if (G.use) { if (to === d.i && G.use.cells.includes(to) && myTurn()) { const u = G.use; guard = Pause.now(); if (!u.skill) closeBoard(); if (u.skill) SK.pick(to); else if (u.red) redeem(u.red, to); else { useItem(u.id, G.turn, to); hud(); } } return; }
       if (!d.own) { if (to === d.i && bsel >= 0 && (btg.includes(to) || anyMove())) choose(bsel, to); else { bsel = -1; renderBoard(); } return; }
       if (d.moved && to !== d.i) { if (btg.includes(to) || (to >= 0 && anyMove())) choose(d.i, to); else renderBoard(); return; }
       if (d.was) { bsel = -1; btg = []; mark(); }
@@ -691,7 +692,7 @@ window.FP = (() => {
     const k = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
     W = w; H = h; ctx.setTransform(k, 0, 0, k, 0, 0);
-    const v = view(), now = performance.now(), me = G.viewer;
+    const v = view(), now = Pause.now(), me = G.viewer;
     const self = G.b[eyeSq()]; eye += ((EYE[self && self.t] || EYE.K) - eye) * .12;
     const target = camPos(); G.cam.x += (target.x - G.cam.x) * .12; G.cam.z += (target.z - G.cam.z) * .12;
     const night = isNight(), src = night ? sources() : [];
@@ -1102,7 +1103,7 @@ window.FP = (() => {
     get() {
       if (!net || !G || !G.net || G.pending || G.busy) return null;
       const s = {}; for (const k in G) if (!LOCAL.includes(k)) s[k] = G[k];
-      const now = performance.now();
+      const now = Pause.now();
       return { s, fx: G.fxs.filter(f => f.t0 + f.dur > now).map(f => Object.assign({}, f, { t0: f.t0 - now })) };
     },
     writer: writerOf,
@@ -1121,7 +1122,7 @@ window.FP = (() => {
       if (fresh) { closeBoard(); flyHide(); clearTimeout(timer); G = blank(); show(); }
       const turn = G.turn, phase = G.phase, last = G.log && G.log[0], moved = String(G.last), had = G.crystals || [];
       Object.assign(G, s);
-      const now = performance.now();
+      const now = Pause.now();
       G.fxs = (m.fx || []).map(f => Object.assign({}, f, { t0: now + f.t0 }));
       for (const i of G.crystals) if (!had.includes(i)) G.fell[i] = now;
       if (!fresh && String(G.last) !== moved && G.last && G.last.length === 2) G.anim = { from: G.last[0], to: G.last[1], t0: now };
@@ -1163,13 +1164,13 @@ window.FP = (() => {
     cv = $('#pcv'); ctx = cv.getContext('2d');
     for (const s of SIDE) for (const t of 'PNBRQK') { const im = new Image(); im.src = 'png/' + s.sp + t + '.png'; imgs[s.sp + t] = im; }
     document.getElementById('btnFp').onclick = open;
-    root.addEventListener('click', e => { if (performance.now() - guard < 350) return; const a = e.target.closest('[data-p]'); if (a) act(a.dataset.p); });
+    root.addEventListener('click', e => { if (Pause.now() - guard < 350) return; const a = e.target.closest('[data-p]'); if (a) act(a.dataset.p); });
     $('#pform').addEventListener('submit', e => { e.preventDefault(); command($('#pinput').value); });
     $('#pinput').addEventListener('keydown', e => e.stopPropagation());
     let d = null;                                               // тащим по экрану — крутим головой
     cv.addEventListener('pointerdown', e => { d = { x: e.clientX, y: e.clientY, yaw: G ? G.yaw : 0, pitch: G ? G.pitch : 0, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
     cv.addEventListener('pointermove', e => { if (!d || !G) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.hypot(dx, dy) > 7) d.moved = true; if (d.moved) { G.yaw = d.yaw - dx / W * 2.4; G.pitch = Math.max(-.2, Math.min(.3, d.pitch + dy / H)); } });
-    cv.addEventListener('pointerup', e => { if (d && !d.moved && G) { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, m = Math.min(150, W * .36); if (G.map && x > W - m - 10 && y < m + 10) openBoard(); else tap(x, y); guard = performance.now(); } d = null; });
+    cv.addEventListener('pointerup', e => { if (d && !d.moved && G) { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, m = Math.min(150, W * .36); if (G.map && x > W - m - 10 && y < m + 10) openBoard(); else tap(x, y); guard = Pause.now(); } d = null; });
     bindBoard();
     cv.addEventListener('pointercancel', () => d = null);
   }
@@ -1183,6 +1184,19 @@ window.FP = (() => {
     G: () => G, rc, at, valid, promo, mk, inCheck, lit, eyeSq, face, reselect, say, toast, pick, hud, PNAME, SIDE,
     openBoard: () => openBoard(), closeBoard: () => closeBoard(),
     land: (i, o) => { const k = G.coins.indexOf(i); if (k >= 0) { G.coins.splice(k, 1); G.money[o] += 2; } collect(i, o); step(i, o); }
+  });
+  /* ---- пауза и минута на ход: у короля и у исполнителя своя ---- */
+  const onScreen = () => !!G && !!root && !G.over && !root.classList.contains('hidden') && !$('#psheet:not(.hidden) [data-p^="start"]');
+  Pause.mode({
+    live: onScreen, can: () => !(net && net.spec), who: () => net ? net.p : 1,
+    send: d => { if (net) Party.sendPause(d); },
+    exit: () => { if (net) Party.leave(); else act('exit'); },
+    clock: () => onScreen() && isHuman(G.turn) && G.phase !== 'bot' ? { key: 'f' + G.id + ':' + G.turn + ':' + G.phase + ':' + G.ply, run: !G.busy && !G.pending } : null,
+    lose: () => {
+      if (!local()) return;                                   // по сети минуту считает тот, чей сейчас ход
+      const o = G.turn; SK.cancel(); closeBoard(); flyHide(); G.sel = -1; G.targets = []; G.aim = null; G.shop = false; G.pre = null;
+      out(o, 'минута на ход вышла'); if (!G.over) advance(); ready();
+    }
   });
   init();
   return { abilities: AB, skills: SK, open, state: () => G, cfg, newGame, command, parse };

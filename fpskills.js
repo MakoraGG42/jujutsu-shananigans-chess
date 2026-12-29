@@ -6,6 +6,7 @@
    поэтому оставить своего короля под шахом навыком нельзя.
    ===================================================================== */
 window.FPSkills = function (H) {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const DEF = id => SHOP_SKILLS.find(s => s.id === id);
   const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
   const ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -161,7 +162,7 @@ window.FPSkills = function (H) {
 
   /* ---------- применение ---------- */
   function fxPlay(o, id, list) {
-    const now = performance.now(); let t = now;
+    const now = Pause.now(); let t = now;
     for (const [kind, a, b, col] of list) {
       const color = (kind === 'burst' ? b : col) || COLOR[id];
       if (kind === 'orb') { G().fxs.push({ kind, a, b, color, t0: t, dur: 420 }); t += 300; }
@@ -233,7 +234,7 @@ window.FPSkills = function (H) {
         const [ur, uc] = dirOf(c, i), sl = g.skills[o][slot];
         g.b[c].soul = 1; g.soul[o] = { turns: 2, ur, uc }; sl.cd = d.cooldown; g.use = null; H.closeBoard();
         H.say('Soul Strike — ' + H.SIDE[o].name + ': замах, удар после второго хода'); H.toast('Замах! Удар после второго хода.');
-        g.fxs.push({ kind: 'burst', a: c, color: COLOR.soul, t0: performance.now(), dur: 650 }); return H.hud();
+        g.fxs.push({ kind: 'burst', a: c, color: COLOR.soul, t0: Pause.now(), dur: 650 }); return H.hud();
       }
       if (id === 'slash') {
         const more = slashSecond(o, d, c, i);
@@ -271,10 +272,10 @@ window.FPSkills = function (H) {
     box.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (stage === 0) {
-        stage = 1; t0 = performance.now(); ring.style.display = 'block';
+        stage = 1; t0 = Pause.now(); ring.style.display = 'block';
         ring.animate([{ transform: 'scale(3)', opacity: .2 }, { transform: 'scale(1)', opacity: 1 }], { duration: d.ringMs, easing: 'linear', fill: 'forwards' });
         timer = setTimeout(() => done(false), d.ringMs + d.windowMs / 2);
-      } else if (stage === 1) done(Math.abs(performance.now() - t0 - d.ringMs) <= d.windowMs / 2);
+      } else if (stage === 1) done(Math.abs(Pause.now() - t0 - d.ringMs) <= d.windowMs / 2);
     });
   }
   function rageGo(o, slot, caster) {
@@ -293,8 +294,8 @@ window.FPSkills = function (H) {
     box.innerHTML = '<h3>Води пальцем — сшибай фигуры!</h3><div class="pr">' + h + '</div><b class="pts">ЯРОСТЬ ×0 · урон ' + rageDmg(d, 0) + '</b><div class="rbar"><i></i></div>';
     H.root.appendChild(box);
     const field = box.querySelector('.pr'), [me, vic] = [box.querySelector('.fly:not(.v)'), box.querySelector('.fly.v')], bar = box.querySelector('.rbar i');
-    let p = { x: V.x, y: V.y }, to = { x: V.x, y: V.y }, pts = 0, began = 0, last = performance.now(); const born = last, hitAt = {};
-    const move = e => { e.preventDefault(); const r = field.getBoundingClientRect(); to = { x: Math.max(.5, Math.min(n - .5, (e.clientX - r.left) / r.width * n)), y: Math.max(.5, Math.min(n - .5, (e.clientY - r.top) / r.height * n)) }; if (!began) began = performance.now(); };
+    let p = { x: V.x, y: V.y }, to = { x: V.x, y: V.y }, pts = 0, began = 0, last = Pause.now(); const born = last, hitAt = {};
+    const move = e => { e.preventDefault(); const r = field.getBoundingClientRect(); to = { x: Math.max(.5, Math.min(n - .5, (e.clientX - r.left) / r.width * n)), y: Math.max(.5, Math.min(n - .5, (e.clientY - r.top) / r.height * n)) }; if (!began) began = Pause.now(); };
     box.addEventListener('pointerdown', move); box.addEventListener('pointermove', move);
     const frame = now => {
       if (G() !== g) return box.remove();

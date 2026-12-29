@@ -99,6 +99,7 @@ window.Party = (() => {
       g = { c: conn, tok: t, spec, p: 0 }; guests.push(g);
     }
     const rx = receiver(m => {
+      if (m.t === 'pause') { if (g.c === conn && !g.spec && started && m.d) { toGuests(m, g); Pause.remote(m.d); } return; }
       if (g.c !== conn || g.spec || !started || m.t !== 'state' || m.mode !== mode || !base) return;   // зрителей не слушаем
       if (ad().writer(JSON.parse(base)) !== g.p) return;                  // не его очередь
       toGuests(m, g); accept(m);
@@ -107,7 +108,7 @@ window.Party = (() => {
       if (g.c !== conn) return;
       g.on = true; g.seen = Date.now(); lobby();
       if (started && g.undo) { g.undo(); g.undo = null; push(); say('Игрок ' + g.p + ' вернулся.', true); }
-      if (started) { const m = snapshot(); send(conn, { t: 'seat', p: g.p, spec: g.spec, mode }); if (m) send(conn, m); }
+      if (started) { const m = snapshot(); send(conn, { t: 'seat', p: g.p, spec: g.spec, mode }); if (m) send(conn, m); if (Pause.state().on) send(conn, { t: 'pause', mode, d: { on: true, p: me.p } }); }
     });
     g.seen = Date.now();
     conn.on('data', d => { g.seen = Date.now(); rx(d); });
@@ -155,6 +156,7 @@ window.Party = (() => {
       if (!adapters[m.mode]) return;
       mode = m.mode;
       if (m.t === 'lobby') { me.p = m.p; me.spec = m.spec; n = m.n; view = 'room'; say(''); }
+      else if (m.t === 'pause') Pause.remote(m.d);
       else if (m.t === 'seat') { me.p = m.p; me.spec = m.spec; }
       else if (m.t === 'state' && me.p + (me.spec ? 1 : 0) > 0) { if (!started) { started = true; close(); } accept(m); }
     });
@@ -170,6 +172,7 @@ window.Party = (() => {
     ad().start(n, opts, me);
     push();
   }
+  function sendPause(d) { if (!me || !started) return; const m = { t: 'pause', mode, d }; if (me.host) toGuests(m); else send(up, m); }
   function restart() { if (me && me.host && started) { n = Math.max(2, n); ad().start(n, opts, me); push(); } }
   function leave() { quit(); if (ad()) ad().leave(); }
 
@@ -218,5 +221,5 @@ window.Party = (() => {
     box.innerHTML = '<div>' + h + (msg ? '<p class="ptymsg">' + msg + '</p>' : '') + '<p class="ptyhint">' + Net.relayNote() + '</p>' + b('x', 'Назад', 'ghost') + '</div>';
     if (typed && box.querySelector('#ptyCode')) box.querySelector('#ptyCode').value = typed;
   }
-  return { register: (m, a) => { adapters[m] = a; }, open, leave, restart, active: () => !!me && started };
+  return { register: (m, a) => { adapters[m] = a; }, open, leave, restart, active: () => !!me && started, sendPause };
 })();

@@ -2,6 +2,7 @@
    Все «сайты» — обычные экраны внутри одной страницы (без фреймов), поэтому ничего не тормозит.
    app.js отдаёт сюда доступ к партии через Internet.init(api). */
 window.Internet = (() => {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const R = Object.assign({ enabled: true, rate: 5, every: 5, hackCost: 3, hackCd: 5, steal: .3, botBlock: .45, botAttack: .12, candleCoins: 1, candleChess: 1, implantCoins: 10, implantChess: 3, axoCoins: 7, axoChess: 2, camoCoins: 12, camoChess: 3, deckCoins: 8, deckChess: 2, accelCoins: 12, accelChess: 3, vpnPrice: 4, vpnOn: 1, repair: 3, vpnDrop: .3, rigCoins: 6, rigChess: 2, mineRate: .04 },
     typeof NET_RULES !== 'undefined' ? NET_RULES : {});
   let A = null, page = 'wiki', hist = [], timers = [], zoom = null;
@@ -94,8 +95,8 @@ window.Internet = (() => {
     el.innerHTML = '<div class="cbox ' + app + '"><i>' + who_.ic + '</i><div class="cinfo"><b>' + who_.name + '</b><small>' + callApp(app) + ' · <time>0:00</time></small></div>' +
       '<div class="cbtns"><button disabled aria-label="Камера">📷</button><button disabled aria-label="Микрофон">🎤</button><button class="hang" aria-label="Сбросить">📞</button></div><p></p></div>';
     document.body.appendChild(el);
-    const c = (call = { el, audio: null }), t0 = Date.now();
-    c.clock = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); el.querySelector('time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 500);
+    const c = (call = { el, audio: null }), t0 = Pause.date();
+    c.clock = setInterval(() => { const s = Math.floor((Pause.date() - t0) / 1000); el.querySelector('time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 500);
     el.querySelector('.hang').onclick = () => { const p = el.querySelector('p'), was = p.textContent; p.textContent = 'Кнопка «сбросить» не отвечает 🙃'; clearTimeout(c.hint); c.hint = setTimeout(() => { p.textContent = c.fall ? who_.text : ''; }, 1800); const b = el.querySelector('.cbox'); b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); sound(180, 0, .2, 'square'); };
     const silent = () => {                                   // записи нет — показываем текст и держим окно столько, сколько его читать
       if (call !== c || c.fall) return;
@@ -117,7 +118,7 @@ window.Internet = (() => {
     const list = active(me()); if (!list.length) return stopPranks();
     let box = $('#pranks'); if (!box) { box = document.createElement('div'); box.id = 'pranks'; document.body.appendChild(box); }
     const n = pKind++, id = list[n % list.length].id, isCall = id === 'zum' || (id === 'vib' && boxN++ % 3 === 0);
-    if (isCall && call) { if (Date.now() - lastMiss > 3500) { lastMiss = Date.now(); missed(CALLERS[pick(Object.keys(CALLERS))].name); } return; }
+    if (isCall && call) { if (Pause.date() - lastMiss > 3500) { lastMiss = Pause.date(); missed(CALLERS[pick(Object.keys(CALLERS))].name); } return; }
     if (isCall && ringing().length >= 3) return;
     const msgs = box.querySelectorAll('.prk:not(.vc)'); if (box.children.length >= 18 && msgs.length) msgs[0].remove();
     const e = document.createElement('div');
@@ -506,7 +507,7 @@ window.Internet = (() => {
     for (let i = 0; i < 3; i++) { sound(880, i * .4, .2, 'sawtooth'); sound(660, i * .4 + .2, .2, 'sawtooth'); }
     o.querySelector('[data-start]').onclick = () => {
       if (!G() || G().id !== id) return closeOverlay();
-      let got = 0, done = false, t0 = Date.now();
+      let got = 0, done = false, t0 = Pause.date();
       o.firstChild.innerHTML = '<h3>Поймано: <b>0</b>/6 · <i>7</i> с</h3><div class="grid">' + '<button></button>'.repeat(9) + '</div>';
       const cells = [...o.querySelectorAll('.grid button')];
       let cur = -1;
@@ -515,7 +516,7 @@ window.Internet = (() => {
         if (G().online && from !== me()) { A.send({ k: 'hackres', from, ok }); A.toast(ok ? '🛡 Атака отбита!' : '💸 Тебя взломали.'); } else finish(from, ok); };
       const tick = setInterval(() => {
         if (!o.isConnected || !G() || G().id !== id) { clearInterval(tick); return; }
-        const left = 7 - (Date.now() - t0) / 1000; o.querySelector('i').textContent = Math.max(0, Math.ceil(left));
+        const left = 7 - (Pause.date() - t0) / 1000; o.querySelector('i').textContent = Math.max(0, Math.ceil(left));
         if (left <= 0) end(false);
       }, 100);
       cells.forEach((b, i) => (b.onpointerdown = () => {

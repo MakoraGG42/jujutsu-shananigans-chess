@@ -3,6 +3,7 @@
    Числа ниже можно менять: need — какая дружба нужна (0..100), cost — сколько дружбы тратится
    ===================================================================== */
 window.Mail = (() => {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const RULES = { start: 10, decay: .5, flight: 2, randomLetter: .07 };
   const WISHES = {
     money:  { ic: '🪙', name: 'Подкинь монет',            need: 30, cost: 15 },

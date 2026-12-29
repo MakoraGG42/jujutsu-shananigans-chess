@@ -1,5 +1,6 @@
 /* Рулетка: только внешний вид и эффекты (колесо, вращение, конфетти, звуки). Призы и цены — в app.js. */
 window.Roulette = (() => {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   let ac = null;
   function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} return ac; }
   function tone(f, at, len, vol, type) {

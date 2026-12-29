@@ -1,5 +1,6 @@
 'use strict';
 (function () {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const $ = s => document.querySelector(s);
   const PNG = 'png/';                                   // папка с картинками
   const pimg = p => PNG + (p > 0 ? 'w' : 'b') + 'PNBRQK'[Math.abs(p) - 1] + '.png';   // wP.png, bN.png ...
@@ -204,15 +205,17 @@
       if (!G || !G.online || G.over) return;
       if (G.busy || NET.replaying) { if (++NS.busyFor > 40) { NS.busyFor = 0; netUnlock(); Net.send('sync', { n: G.moves.length }); toast('Игра зависла — разблокировал и синхронизирую.'); } } else NS.busyFor = 0;
     }, 1000);
-    NS.hb = setInterval(() => { if (G && G.online && !G.over && NET.started) Net.send('hb', { n: G.moves.length }); }, 4000);
+    NS.hb = window.setInterval(() => { if (G && G.online && !G.over && NET.started) Net.send('hb', { n: G.moves.length }); }, 4000);
   }
   $('#btnSync').onclick = () => { if (!G || !G.online) return; netUnlock(); Net.send('sync', { n: G.moves.length }); toast('Синхронизирую с соперником…'); };
   const netStart = () => ({ hostColor: NET.hostColor, season: NET.season, snap: shared() });
   function netWire(isHost) {
     const q = fn => { NET.q = NET.q.then(fn).catch(e => console.error(e)); };
-    NET.started = false;
+    NET.started = false; NET.isHost = isHost;
+    Net.on('pause', d => Pause.remote(d));
     Net.on('hello', () => {
       if (!isHost) return;
+      if (Pause.state().on) setTimeout(() => Net.send('pause', { on: true, p: 1 }), 1500);
       if (!NET.started) { NET.started = true; NET.season = NR.enabled ? rnd(SEASON_LIST) : null; startOnline(NET.hostColor, null, NET.season); Net.sendBig('start', netStart()); }
       else if (G && G.online) Net.sendBig('start', netStart());           // друг перезашёл — отдаём партию заново
     });
@@ -986,7 +989,7 @@
       const want = PFX.mode === 'snow' ? (PFX.bliz ? 280 : 70) : PFX.mode === 'honey' ? 110 : PFX.mode === 'rain' ? 130 : PFX.mode === 'leaves' ? 14 : 30;
       while (PFX.parts.length < want) PFX.parts.push({ x: Math.random() * W, y: Math.random() * H, r: .6 + Math.random() * 2.2, v: .4 + Math.random() * 1.2, ph: Math.random() * 6.28 });
       if (PFX.parts.length > want) PFX.parts.length = want;
-      const t = performance.now() / 1000;
+      const t = Pause.now() / 1000;
       for (const q of PFX.parts) {
         if (PFX.mode === 'snow') {
           const wind = PFX.bliz ? 3.2 + Math.sin(t * .8) * 1.2 : .35 * Math.sin(t + q.ph);
@@ -2137,11 +2140,11 @@
         slot: slotIdx,
         press() {
           if (stage === 0) {
-            stage = 1; msg.textContent = 'Сейчас!'; t0 = performance.now();
+            stage = 1; msg.textContent = 'Сейчас!'; t0 = Pause.now();
             ring = mk(`width:${D}%;height:${D}%;margin:-${D / 2}% 0 0 -${D / 2}%;border:4px solid #ffd84a;box-shadow:0 0 12px #ffd84a`);
             ring.animate([{ transform: 'scale(3.6)', opacity: .2 }, { transform: 'scale(1)', opacity: 1 }], { duration: ringMs, easing: 'linear', fill: 'forwards' });
             timer = setTimeout(() => done(false), ringMs + win / 2);
-          } else if (stage === 1) { stage = 2; done(Math.abs(performance.now() - t0 - ringMs) <= win / 2); }
+          } else if (stage === 1) { stage = 2; done(Math.abs(Pause.now() - t0 - ringMs) <= win / 2); }
         },
         cancel() { if (stage === 0) done('cancel'); }
       };
@@ -2225,7 +2228,7 @@
   function glide(el, a, b, ms, o) {
     o = o || {}; const A = dispOf(a), B = dispOf(b);
     return new Promise(res => {
-      const t0 = performance.now(); let lg = 0;
+      const t0 = Pause.now(); let lg = 0;
       const f = now => {
         const t = Math.min(1, (now - t0) / ms), e = o.ease ? o.ease(t) : t, x = A.col + (B.col - A.col) * e, y = A.row + (B.row - A.row) * e;
         el.style.left = x * 12.5 + '%'; el.style.top = y * 12.5 + '%';
@@ -2651,7 +2654,7 @@
         setHud(flightMs);
         const hitters = []; for (let sq = 0; sq < 64; sq++) if (b0[sq] && sq !== caster && sq !== f.sq) hitters.push({ sq, d: dispOf(sq), el: cells[dispOf(sq).d] });
         await new Promise(done => {
-          const t0 = performance.now(); let last = t0;
+          const t0 = Pause.now(); let last = t0;
           const frame = now => {
             if (!alive()) { done(); return; }
             const el = now - t0, dt = Math.max(.001, Math.min(.05, (now - last) / 1000)); last = now;
@@ -4138,6 +4141,7 @@
       case 'police': title = w === me ? 'Победа! 🏆' : 'Арест 🚓'; text = 'Полиция отследила платёж на тёмном маркете — победили ' + side + '.'; break;
       case 'checkmate': title = w === me ? 'Победа! 🏆' : 'Поражение'; text = 'Мат — победили ' + side + '.'; break;
       case 'resign': title = w === me ? 'Победа! 🏆' : 'Поражение'; text = w === me ? 'Соперник сдался.' : 'Ты сдался.'; break;
+      case 'timeout': title = w === me ? 'Победа! 🏆' : 'Поражение'; text = 'Минута на ход вышла — победили ' + side + '.'; break;
       case 'psydraw': title = 'Ничья 🤯'; text = 'Король с киберпсихозом перебил всех врагов.'; break;
       case 'stalemate': title = 'Ничья'; text = 'Пат — у стороны на ходу нет ходов, но нет и шаха.'; break;
       case 'insufficient': title = 'Ничья'; text = 'Недостаточно материала для мата.'; break;
@@ -4171,6 +4175,17 @@
       if (G.state.turn !== G.player) scheduleBot();
     } else { show('menu'); runSplash(); }
   }
+  /* ---- пауза и минута на ход (1 на 1: вдвоём и по сети) ---- */
+  const onScreen = () => !!G && !G.over && !$('#game').classList.contains('hidden');
+  Pause.mode({
+    live: onScreen, can: () => !G.spec,
+    who: () => G.online ? (NET.isHost ? 1 : 2) : G.hot && G.state.turn !== 1 ? 2 : 1,
+    send: d => { if (G.online) Net.send('pause', d); },
+    exit: () => { leaveGame(); show('menu'); },
+    clock: () => onScreen() && (G.online || G.hot) && !G.spec && !(G.online && !NET.started)
+      ? { key: 'c' + G.id + ':' + G.state.turn + ':' + G.state.full, run: !G.busy && !G.waitWheel && !NET.replaying } : null,
+    lose: () => { const c = G.state.turn; if (G.online && c !== G.player) return; endGame({ type: 'timeout', winner: -c }); }
+  });
   const hot = window.claude && window.claude.hot;
   if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 })();

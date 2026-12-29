@@ -14,6 +14,7 @@
    VFX.windLoop()           — гул ветра; возвращает {set(скорость 0..1), stop()}
    ===================================================================== */
 const VFX = (() => {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const NS = 'http://www.w3.org/2000/svg';
   const rnd = (a, b) => a + Math.random() * (b - a);
   let actx = null;

@@ -1,6 +1,7 @@
 /* «ТикТак»: лента коротких вертикальных роликов. Встроенные ролики рисуются прямо тут на canvas,
    свои mp4 кладутся в videos/ (список в videos/list.js). Пока ролик на экране — растёт настроение короля. */
 window.TikTok = (() => {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const W = 270, H = 480, LEN = 8;
   let box = null, timer = 0, raf = 0, idx = 0, order = [], t0 = 0, lastSec = 0, onSec = null;
   const rnd = n => Math.floor(Math.random() * n);
@@ -68,7 +69,7 @@ window.TikTok = (() => {
   function shuffle() { order = feed(); for (let i = order.length - 1; i > 0; i--) { const j = rnd(i + 1); [order[i], order[j]] = [order[j], order[i]]; } idx = 0; }
   function show(step) {
     if (!box) return;
-    idx = (idx + step + order.length) % order.length; t0 = performance.now();
+    idx = (idx + step + order.length) % order.length; t0 = Pause.now();
     const it = order[idx], stage = box.querySelector('.tstage');
     cancelAnimationFrame(raf); stage.innerHTML = '';
     const likes = (3 + (idx * 37) % 90) + 'K';

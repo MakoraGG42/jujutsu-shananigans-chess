@@ -5,6 +5,7 @@
    (в ходах своей команды). Числа — в LIST, реплики — в TALK.
    ===================================================================== */
 window.FPAbilities = function (H) {
+  const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const LIST = {
     step: { ic: '👣', n: 'Шажок', cd: 6, ask: 'куда шагнуть?' },
     stone: { ic: '🪨', n: 'Камень', cd: 2, ask: 'в кого кинуть?' },
@@ -66,24 +67,24 @@ window.FPAbilities = function (H) {
   }
   function cancel() { const g = G(); if (!g.aimAb) return; g.aimAb = null; H.reselect(); H.hud(); }
   const title = () => { const u = G().aimAb; return LIST[u.ab].ic + ' ' + LIST[u.ab].ask; };
-  const fx = f => G().fxs.push(Object.assign({ t0: performance.now() }, f));
-  const bubble = (a, text, delay) => G().fxs.push({ kind: 'say', a, text, t0: performance.now() + delay, dur: 2000 });
+  const fx = f => G().fxs.push(Object.assign({ t0: Pause.now() }, f));
+  const bubble = (a, text, delay) => G().fxs.push({ kind: 'say', a, text, t0: Pause.now() + delay, dur: 2000 });
   function pick(i) {
     const g = G(), u = g.aimAb, o = g.turn; if (!u || !u.cells.includes(i)) return;
     const id = u.ab, a = u.from; g.aimAb = null;
     g.acd[o][id] = LIST[id].cd;
     if (id === 'step') {
-      g.b[i] = g.b[a]; g.b[a] = null; g.b[i].moved = true; g.b[i].sink = 0; g.ep = null; g.anim = { from: a, to: i, t0: performance.now() };
+      g.b[i] = g.b[a]; g.b[a] = null; g.b[i].moved = true; g.b[i].sink = 0; g.ep = null; g.anim = { from: a, to: i, t0: Pause.now() };
       H.land(i, o);
-    } else if (id === 'swap') { [g.b[a], g.b[i]] = [g.b[i], g.b[a]]; g.b[a].moved = g.b[i].moved = true; g.ep = null; g.anim = { from: a, to: i, t0: performance.now() }; }
+    } else if (id === 'swap') { [g.b[a], g.b[i]] = [g.b[i], g.b[a]]; g.b[a].moved = g.b[i].moved = true; g.ep = null; g.anim = { from: a, to: i, t0: Pause.now() }; }
     else if (id === 'stone') {
       fx({ kind: 'orb', a, b: i, color: '#9a9a9a', dur: 500 });
-      g.fxs.push({ kind: 'num', a: i, text: '-0.0002', color: '#ddd', t0: performance.now() + 500, dur: 1300 });
+      g.fxs.push({ kind: 'num', a: i, text: '-0.0002', color: '#ddd', t0: Pause.now() + 500, dur: 1300 });
       bubble(i, H.pick(PHRASES.lose.any), 500);
     } else if (id === 'talk') {
       const lines = H.pick(TALK[g.b[i].o !== o ? 'enemy' : g.b[a].t === 'P' && g.b[i].t === 'P' ? 'pawns' : 'other']);
       lines.forEach((t, k) => bubble(k % 2 ? i : a, t, k * 2000));
-    } else { g.b[i] = Object.assign({}, g.b[i], { hp: g.b[i].hp + 1 }); fx({ kind: 'burst', a: i, color: '#4cd137', dur: 700 }); g.fxs.push({ kind: 'num', a: i, text: '+1', color: '#4cd137', t0: performance.now(), dur: 1200 }); }
+    } else { g.b[i] = Object.assign({}, g.b[i], { hp: g.b[i].hp + 1 }); fx({ kind: 'burst', a: i, color: '#4cd137', dur: 700 }); g.fxs.push({ kind: 'num', a: i, text: '+1', color: '#4cd137', t0: Pause.now(), dur: 1200 }); }
     if (id === 'step' || id === 'swap') g.eye = i;                 // остаёшься той же фигурой, уже на новой клетке
     H.reselect();
     H.say(LIST[id].ic + ' ' + H.SIDE[o].name + ': ' + LIST[id].n);
