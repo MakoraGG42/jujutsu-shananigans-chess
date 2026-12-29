@@ -1740,5 +1740,10 @@
 "+20 душ":"+20 souls",
 "Эта сторона уже выбыла.":"This side is already out.",
 "Дота":"Dota",
-"Готово.":"Done."
+"Готово.":"Done.",
+"Инвентарь":"Inventory",
+"пассив":"passive",
+"пассивно: враги с 1–2 здоровья всегда видны тебе в темноте":"passive: enemies with 1–2 health are always visible to you in the dark",
+"пассивно: берёшь фигуру — её хозяин теряет 1 ману":"passive: when you take a piece, its owner loses 1 mana",
+"Пассивная способность: работает сама.":"Passive ability: it works by itself."
 };
