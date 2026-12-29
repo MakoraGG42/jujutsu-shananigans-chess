@@ -68,7 +68,11 @@ window.Four = (() => {
     charge:  { ic: '🐂', name: 'Разгон Баратрума', price: 5, mana: 3, cd: 6, skill: true, note: 'своя фигура несётся через всё поле к врагу: 1 урон, отталкивает на клетку и оглушает на ход' },
     counter: { ic: '🔰', name: 'Counterspell', price: 5, mana: 2, cd: 5, skill: true, note: 'щит своей фигуре на 2 хода: нацеленное заклинание отражается в того, кто колдовал, и щит тратится' },
     frost:   { ic: '❄️', name: 'Заморозка ЦМ', price: 6, mana: 2, cd: 4, skill: true, note: 'враг в 3 клетках от твоей фигуры 2 хода скован льдом: не ходит, но способности на него и от него действуют' },
-    bind:    { ic: '⛓️', name: 'Цепь Гримстроука', price: 8, mana: 4, cd: 8, skill: true, note: 'связывает двух врагов (до 2 клеток друг от друга) на 4 хода: урон одному получает и второй. Если один умер — второй получает 1 урон' }
+    bind:    { ic: '⛓️', name: 'Цепь Гримстроука', price: 8, mana: 4, cd: 8, skill: true, note: 'связывает двух врагов (до 2 клеток друг от друга) на 4 хода: урон одному получает и второй. Если один умер — второй получает 1 урон' },
+    solar:   { ic: '☀️', name: 'Solar Guardian', price: 8, mana: 4, cd: 8, skill: true, note: 'фигура отмечает точку не на чужой стороне: там свет. В начале твоего хода она прыгает туда и бьёт всех врагов в зоне на 1' },
+    arena:   { ic: '🔱', name: 'Арена Марса', price: 8, mana: 4, cd: 8, skill: true, note: 'арена вокруг соседней с фигурой клетки на 4 хода: обычным ходом не войти, не выйти и не пройти сквозь. Королям можно' },
+    remnant: { ic: '🔥', name: 'Fire Remnant', price: 9, mana: 2, cd: 1, skill: true, note: 'огненный клон короля в 3 клетках от фигуры, до 3 штук. В комплекте Activate Fire Remnant' },
+    activate:{ ic: '☄️', name: 'Activate Remnant', price: 0, mana: 3, cd: 4, skill: true, hidden: true, note: 'фигура летит по клонам и взрывает их: 2 урона вокруг. После каждого можно остаться' }
   };
   const STOCK = { every: 16, skills: 4, air: 2, range: 3, souls: 20, hit: .55, hook: 6 };
   const SIDE = [
@@ -96,7 +100,21 @@ window.Four = (() => {
   const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
 
   /* ---------- ходы ---------- */
+  /* поле 5×5 без углов: арена и Solar Guardian */
+  const inField = (c, i) => { const [r, x] = rc(c), [y, z] = rc(i), dr = Math.abs(r - y), dc = Math.abs(x - z); return dr <= 2 && dc <= 2 && !(dr === 2 && dc === 2); };
+  function fenced(i, to) {                                    // стены арены: не войти, не выйти, не пройти сквозь
+    const [r, c] = rc(i), [y, x] = rc(to), dr = y - r, dc = x - c, line = !dr || !dc || Math.abs(dr) === Math.abs(dc);
+    return S.arenas.some(a => {
+      const start = inField(a.i, i), n = line ? Math.max(Math.abs(dr), Math.abs(dc)) : 1;
+      for (let k = 1; k <= n; k++) if (inField(a.i, line ? at(r + Math.sign(dr) * k, c + Math.sign(dc) * k) : to) !== start) return true;
+      return false;
+    });
+  }
   function moves(b, i, attackOnly) {
+    const out = freeMoves(b, i, attackOnly);
+    return S && S.arenas && S.arenas.length && b[i].t !== 'K' ? out.filter(to => !fenced(i, to)) : out;
+  }
+  function freeMoves(b, i, attackOnly) {
     const p = b[i], [r, c] = rc(i), out = [];
     const free = (y, x) => valid(y, x) && !b[at(y, x)];
     const foe = (y, x) => valid(y, x) && b[at(y, x)] && b[at(y, x)].o !== p.o;
@@ -135,7 +153,7 @@ window.Four = (() => {
     const four = v => [v, v, v, v];
     S = { id: Date.now(), human, humans: humans || [human], b, turn: 0, ply: 0, alive: four(true), money: four(RULES.money), cry: four(0), mana: four(RULES.mana), own: [[], [], [], []],
       contracts: [], miners: [], coins: [], crystals: [], missile: null, favor: four(10), flight: four(null), bank: [], flies: [], fresh: [],
-      start: startSeason, piles: [], puddles: [], bees: [], lamps: [], rain: 0, bliz: 0, honey: 0, food: four(RULES.food), hn: four(0), starve: four(0), inv: [{}, {}, {}, {}], cd: [{}, {}, {}, {}], letters: [[], [], [], []], souls: four(0), dota: [{}, {}, {}, {}], stock: null, fx: null, air: [], armed: null, bonds: [], log: [], last: null, over: null };
+      start: startSeason, piles: [], puddles: [], bees: [], lamps: [], rain: 0, bliz: 0, honey: 0, food: four(RULES.food), hn: four(0), starve: four(0), inv: [{}, {}, {}, {}], cd: [{}, {}, {}, {}], letters: [[], [], [], []], souls: four(0), dota: [{}, {}, {}, {}], stock: null, fx: null, air: [], armed: null, bonds: [], arenas: [], solar: [], rem: [], dive: null, log: [], last: null, over: null };
     restock(true);
     for (let i = 0; i < 4; i++) { spawn('coins'); }
     startOfSeason();
@@ -276,6 +294,7 @@ window.Four = (() => {
   function scatter(list, n, max) { const free = emptyCells(); while (n-- > 0 && free.length && list.length < max) list.push(free.splice(rnd(free.length), 1)[0]); }
   function lit(i) {                                           // видно ли клетку человеку ночью
     if (S.lamps.some(l => near(l, i, 1))) return true;
+    if ((S.solar || []).some(x => inField(x.i, i)) || (S.rem || []).some(x => x.i === i)) return true;      // солнечный свет и огонь видно всем
     if (S.bliz > 0) return false;                             // в метель свечи не помогают
     return CELLS.some(k => S.b[k] && S.b[k].o === S.human && S.b[k].candle && near(k, i, 1));
   }
@@ -428,6 +447,7 @@ window.Four = (() => {
       if (!p.frozen) p.stun = p.root = 0;
     }
     bondTick(o);
+    if (S.arenas) S.arenas = S.arenas.filter(a => (a.o !== o || --a.left > 0) && S.alive[a.o]);
     if (!S.alive[o]) return;
     for (const a of S.air.filter(a => a.by === o)) if (--a.left <= 0) land(a);
     S.mana[o] = Math.min(RULES.manaMax, S.mana[o] + 1);
@@ -451,7 +471,7 @@ window.Four = (() => {
     }
   }
   function endTurn() {
-    sel = -1; targets = []; aim = null;
+    sel = -1; targets = []; aim = null; S.dive = null;
     const o = S.turn; S.ply++;
     fireRequiem(o); upkeep(o); missiles(); world();
     if (Math.random() < RULES.coinChance) spawn('coins');
@@ -463,35 +483,35 @@ window.Four = (() => {
   function next(advance) {
     clearTimeout(timer);
     for (let guard = 0; guard < 8 && !S.over; guard++) {
-      if (advance) do S.turn = (S.turn + 1) % 4; while (!S.alive[S.turn]);
+      if (advance) { do S.turn = (S.turn + 1) % 4; while (!S.alive[S.turn]); startTurn(S.turn); if (S.over) break; }
       advance = true;
       const o = S.turn;
       if (allLegal(o).length) break;
       if (inCheck(S.b, o)) { eliminate(o, 'мат'); continue; }
       say('⏭ ' + SIDE[o].name + ' пропускают ход'); fireRequiem(o); upkeep(o);
     }
-    const landed = S.dropped != null, acted = !!S.act && S.act.id !== seenAct;
+    const landed = S.dropped != null, acted = [S.act, S.sfx].some(f => f && !seenAct.has(f.id));
     save(); render();
     if (!S.over && !isH(S.turn) && botsHere()) { const id = S.id; timer = setTimeout(() => { if (S && S.id === id && !root.classList.contains('hidden')) bot(); }, acted ? 2400 : landed ? 1700 : 550); }
   }
 
   /* ---------- дота: прилавок, предметы, способности ---------- */
-  const dotaPool = skill => Object.keys(DOTA).filter(id => !!DOTA[id].skill === skill);
+  const dotaPool = skill => Object.keys(DOTA).filter(id => !DOTA[id].hidden && !!DOTA[id].skill === skill);
   const rotating = () => dotaPool(true).length > STOCK.skills;  // менять товар есть смысл, когда способностей больше, чем мест
   const onSale = skill => !skill ? dotaPool(false) : rotating() ? S.stock.skills : dotaPool(true);   // предметы продаются всегда все
   function restock(first) {
     const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const pool = mix(dotaPool(true));
-    const pinned = ['frost', 'bind', 'hook', 'charge'];         // в начале партии эти есть сразу
+    const pinned = ['solar', 'arena', 'remnant', 'hook'];         // в начале партии эти есть сразу
     S.stock = { skills: (first ? pinned.concat(pool.filter(id => !pinned.includes(id))) : pool).slice(0, STOCK.skills), at: S.ply };
     if (!first && rotating()) say('🛒 В дота-лавку завезли новый товар');
   }
   function buyDota(id, o) {
     const d = DOTA[id];
     if (!d || !onSale(!!d.skill).includes(id) || S.money[o] < d.price || (!d.qty && S.dota[o][id])) return false;
-    S.money[o] -= d.price; S.dota[o][id] = (S.dota[o][id] || 0) + (d.qty || 1); return true;
+    S.money[o] -= d.price; S.dota[o][id] = (S.dota[o][id] || 0) + (d.qty || 1); if (id === 'remnant') S.dota[o].activate = 1; return true;
   }
-  const dotaReady = (id, o) => { const d = DOTA[id]; return !d.passive && !(id === 'requiem' && S.armed) && !!S.dota[o][id] && !S.cd[o][id] && S.mana[o] >= d.mana && !(d.skill && hungry(o)) && !(id === 'requiem' && !S.souls[o]); };
+  const dotaReady = (id, o) => { const d = DOTA[id]; return !d.passive && !(id === 'requiem' && S.armed) && !!S.dota[o][id] && !S.cd[o][id] && S.mana[o] >= d.mana && !(d.skill && hungry(o)) && !(id === 'requiem' && !S.souls[o]) && !(id === 'remnant' && remnants(o).length >= 3) && !(id === 'activate' && !remnants(o).length); };
   /* ---- фигуры в воздухе: они не на доске, а над клеткой ---- */
   const airAt = i => S.air.find(a => a.i === i);
   const enemyAir = (o, i) => { const a = airAt(i); return !!a && a.p.o !== o && a.p.t !== 'K'; };
@@ -546,6 +566,9 @@ window.Four = (() => {
     if (id === 'flask') return mine.filter(i => S.b[i].t !== 'K' && S.b[i].hp < RULES.hp[S.b[i].t]);
     if (id === 'dagon' || id === 'laguna') return CELLS.filter(i => (enemy(o, i) && !hidden(i)) || enemyAir(o, i));
     if (id === 'midas') return CELLS.filter(i => enemy(o, i) && !hidden(i) && S.b[i].t === 'P');
+    if (id === 'solar' || id === 'arena') return mine.filter(i => S.b[i].t !== 'K');
+    if (id === 'remnant') return mine;
+    if (id === 'activate') return mine.filter(i => S.b[i].t !== 'K' && !S.b[i].frozen);
     if (id === 'frost') return CELLS.filter(i => enemy(o, i) && !hidden(i) && !S.b[i].frozen && mine.some(k => near(k, i, 3)));
     if (id === 'bind') return CELLS.filter(i => bindable(o, i) && bindWith(o, i).length);
     if (id === 'charge') return mine.filter(i => S.b[i].t !== 'K' && !S.b[i].frozen && chargeTo(i).length);
@@ -629,6 +652,35 @@ window.Four = (() => {
     boom(now, '💥');
     if (S.b[now] === foe) { foe.frozen = 1; foe.stun = 1; hurt(now, 1, o); }
   }
+  const remnants = o => (S.rem || []).filter(x => x.o === o);
+  const foreign = (o, i) => { const [r, c] = rc(i); return (o !== 2 && S.alive[2] && r < 2) || (o !== 0 && S.alive[0] && r > 11) || (o !== 1 && S.alive[1] && c < 2) || (o !== 3 && S.alive[3] && c > 11); };
+  const nearestFree = (to, self) => { const [r, c] = rc(to), far = k => { const [y, x] = rc(k); return Math.hypot(y - r, x - c); }; return CELLS.filter(k => k === self || (!S.b[k] && !airAt(k))).sort((a, b) => far(a) - far(b))[0]; };
+  function jump(p, from, spot) { if (spot !== from) { if (S.armed && S.armed.i === from) S.armed.i = spot; S.b[from] = null; S.b[spot] = p; p.sink = 0; collect(spot, p.o); } }
+  function startTurn(o) {                                     // Solar Guardian приземляется в начале хода, ход не тратя
+    for (const x of (S.solar || []).filter(x => x.o === o)) {
+      S.solar.splice(S.solar.indexOf(x), 1);
+      const from = CELLS.find(k => S.b[k] && S.b[k].solar === x.id); if (from == null) continue;
+      const p = S.b[from]; p.solar = 0;
+      say('☀️ ' + SIDE[o].name + ': Solar Guardian приземлился');
+      for (const k of CELLS) if (inField(x.i, k) && (enemy(o, k) || enemyAir(o, k))) strike(k, 1, o);
+      if (S.b[from] !== p) continue;
+      const spot = nearestFree(x.i, from);
+      S.sfx = { id: S.id + ':' + S.ply + ':s' + o, k: 'land', from, hit: x.i, to: spot, p: { o: p.o, t: p.t } };
+      jump(p, from, spot);
+    }
+  }
+  function diveStep(o) {                                      // полёт к следующему огненному клону
+    const d = S.dive; if (!d || d.o !== o) return;
+    const from = CELLS.find(k => S.b[k] && S.b[k].dive === d.id), m = remnants(o)[0];
+    if (from == null || !m) return endTurn();
+    const p = S.b[from]; S.rem.splice(S.rem.indexOf(m), 1);
+    for (const k of CELLS) if (near(m.i, k, 1) && (enemy(o, k) || enemyAir(o, k))) strike(k, 2, o);
+    const alive = S.b[from] === p, spot = alive ? nearestFree(m.i, from) : from;
+    S.act = { id: S.id + ':' + S.ply + ':f' + remnants(o).length, k: 'fire', from, hit: m.i, to: spot, p: { o: p.o, t: p.t }, dead: !alive };
+    if (alive) jump(p, from, spot);
+    if (!alive || S.over || !remnants(o).length) return endTurn();
+    sel = -1; targets = []; aim = null; save(); render();
+  }
   function useDota(id, o, i, to) {
     if (!dotaReady(id, o)) return;
     const d = DOTA[id];
@@ -637,9 +689,13 @@ window.Four = (() => {
     if (d.cd) S.cd[o][id] = d.cd + 1; if (d.qty) S.dota[o][id]--;
     say(d.ic + ' ' + SIDE[o].name + ': ' + d.name);
     if (id === 'blink') { boom(i, '✨'); return doMove(i, to); }
+    if (id === 'activate') { const key = S.ply * 4 + o + 1; S.b[i].dive = key; S.dive = { o, id: key }; return diveStep(o); }
     if (id === 'hook') doHook(o, i, to);
     else if (id === 'charge') doCharge(o, i, to);
     else if (id === 'bind') doBind(o, i, to);
+    else if (id === 'solar') { const key = S.ply * 4 + o + 1; S.b[i].solar = key; (S.solar = S.solar || []).push({ o, id: key, i: to }); S.act = { id: S.id + ':' + S.ply, k: 'sun', from: i, hit: to }; }
+    else if (id === 'arena') { (S.arenas = S.arenas || []).push({ o, i: to, left: 5 }); S.act = { id: S.id + ':' + S.ply, k: 'arena', from: i, hit: to }; }
+    else if (id === 'remnant') { (S.rem = S.rem || []).push({ o, i: to }); S.act = { id: S.id + ':' + S.ply, k: 'spawn', from: i, hit: to }; }
     else if (id === 'counter') { boom(i, d.ic); S.b[i].shield = 3; S.act = { id: S.id + ':' + S.ply, k: 'shield', from: i }; }
     else boom(i, d.ic);
     let by = o;
@@ -687,6 +743,37 @@ window.Four = (() => {
     if (h.i >= 0) { const [a, b] = view(h.i); mark = '<circle class="hmark" cx="' + (b + .5) + '" cy="' + (a + .5) + '" r=".55"/>'; }
     svg.innerHTML = '<circle class="hring" cx="' + x + '" cy="' + y + '" r="' + STOCK.hook + '"/><line class="hline" x1="' + x + '" y1="' + y + '" x2="' + ex + '" y2="' + ey + '"/><circle class="htip" cx="' + ex + '" cy="' + ey + '" r=".22"/>' + mark;
   }
+  /* ---- стены арены и солнечная печать ---- */
+  function drawFields() {
+    const wrap = $('.fwrap'); let svg = wrap.querySelector('.hfield');
+    const arenas = S.arenas || [], suns = S.solar || [];
+    if (!arenas.length && !suns.length) { if (svg) svg.remove(); return; }
+    if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'hfield'); svg.setAttribute('viewBox', '0 0 14 14'); wrap.appendChild(svg); }
+    const SHAPE = []; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) < 2 || Math.abs(y) < 2) SHAPE.push([y, x]);
+    const edges = c => {                                       // наружные стороны поля: [середина, наружу]
+      const [cr, cc] = view(c), has = new Set(CELLS.filter(k => inField(c, k)).map(k => view(k).join()));
+      const out = [];
+      for (const [y, x] of SHAPE) { const r = cr + y, q = cc + x; if (!has.has(r + ',' + q)) continue;
+        for (const [dy, dx] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has.has((r + dy) + ',' + (q + dx))) out.push([q + .5 + dx * .5, r + .5 + dy * .5, dx, dy]); }
+      return out;
+    };
+    const line = (x, y, dx, dy, cls) => '<line class="' + cls + '" x1="' + (x - dy * .5) + '" y1="' + (y - dx * .5) + '" x2="' + (x + dy * .5) + '" y2="' + (y + dx * .5) + '"/>';
+    let h = '';
+    for (const a of arenas) {
+      for (const [x, y, dx, dy] of edges(a.i)) h += line(x, y, dx, dy, 'wall') + line(x, y, dx, dy, 'trim') +
+        '<line class="spear" x1="' + (x + dy * .28 - dx * .15) + '" y1="' + (y + dx * .28 - dy * .15) + '" x2="' + (x + dy * .28 + dx * .42) + '" y2="' + (y + dx * .28 + dy * .42) + '"/>' +
+        '<path class="tip" d="M' + (x + dy * .28 + dx * .6) + ' ' + (y + dx * .28 + dy * .6) + 'L' + (x + dy * .36 + dx * .38) + ' ' + (y + dx * .36 + dy * .38) + 'L' + (x + dy * .2 + dx * .38) + ' ' + (y + dx * .2 + dy * .38) + 'Z"/>' +
+        '<circle class="shield" cx="' + (x - dy * .14) + '" cy="' + (y - dx * .14) + '" r=".2"/><circle class="boss" cx="' + (x - dy * .14) + '" cy="' + (y - dx * .14) + '" r=".06"/>';
+      const [r, c] = view(a.i); h += '<text class="left" x="' + (c + .5) + '" y="' + (r - 1.55) + '">🔱 ' + Math.min(4, a.left) + '</text>';
+    }
+    for (const s of suns) {
+      for (const [x, y, dx, dy] of edges(s.i)) h += line(x, y, dx, dy, 'sunwall');
+      const [r, c] = view(s.i), x = c + .5, y = r + .5;
+      let rays = ''; for (let k = 0; k < 12; k++) { const an = k * Math.PI / 6; rays += '<line x1="' + Math.cos(an) * .62 + '" y1="' + Math.sin(an) * .62 + '" x2="' + Math.cos(an) * (k % 2 ? 1.1 : 1.5) + '" y2="' + Math.sin(an) * (k % 2 ? 1.1 : 1.5) + '"/>'; }
+      h += '<g transform="translate(' + x + ' ' + y + ')"><g class="seal" stroke="' + SIDE[s.o].col + '"><g class="rays">' + rays + '</g><circle r=".55"/></g></g>';
+    }
+    svg.innerHTML = h;
+  }
   /* ---- живая рисованая цепь между связанными ---- */
   function drawBonds() {
     const wrap = $('.fwrap'); let svg = wrap.querySelector('.hbond');
@@ -711,10 +798,10 @@ window.Four = (() => {
     svg.innerHTML = h;
   }
   /* ---- хук и разгон: видно всем ---- */
-  let seenAct = '', actUntil = 0;
+  const seenAct = new Set(); let actUntil = 0;
   const veil = new Set();
   function playAct() {
-    const f = S.act; if (!f || f.id === seenAct) return; seenAct = f.id;
+    const f = [S.act, S.sfx].find(x => x && !seenAct.has(x.id)); if (!f) return; seenAct.add(f.id); setTimeout(playAct, 0);
     const board = $('#fboard'), q = board.getBoundingClientRect(), u = q.width / N; if (!u) return;
     const toView = (r, c) => { for (let k = 0; k < S.human; k++) [r, c] = [N - 1 - c, r]; return [q.left + (c + .5) * u, q.top + (r + .5) * u]; };
     const xy = i => toView(...rc(i)), mv = (p, k) => 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-50%) ' + (k || '');
@@ -726,6 +813,28 @@ window.Four = (() => {
     const bang = (at_, txt, delay) => { const e = mk('abang', txt); e.style.fontSize = u * 1.1 + 'px'; go(e, [{ transform: mv(at_, 'scale(.2)'), opacity: 0 }, { transform: mv(at_, 'scale(1.5)'), opacity: 1, offset: .3 }, { transform: mv(at_, 'scale(1)'), opacity: 0 }], { duration: 600, delay, fill: 'both' }).onfinish = () => e.remove(); };
     if (f.k === 'shield') { const e = mk('ashield', '', u * 1.5), p = xy(f.from); go(e, [{ transform: mv(p, 'scale(2.2) rotate(-90deg)'), opacity: 0 }, { transform: mv(p, 'scale(1) rotate(0deg)'), opacity: 1, offset: .5 }, { transform: mv(p, 'scale(1.1) rotate(30deg)'), opacity: 0 }], { duration: 1000 }).onfinish = () => e.remove(); return; }
     const a = xy(f.from);
+    if (f.k === 'sun' || f.k === 'spawn' || f.k === 'arena') {
+      const b = xy(f.hit), ring = mk(f.k === 'sun' ? 'asun' : f.k === 'spawn' ? 'aboom' : 'aquake', '', u * (f.k === 'spawn' ? 1.6 : 5));
+      go(ring, [{ transform: mv(b, 'scale(.15) rotate(0deg)'), opacity: 0 }, { opacity: 1, offset: .25 }, { transform: mv(b, 'scale(1.1) rotate(50deg)'), opacity: 0 }], { duration: 1100, easing: 'ease-out' }).onfinish = () => ring.remove();
+      bang(b, f.k === 'sun' ? '☀️' : f.k === 'spawn' ? '🔥' : '🔱', 200);
+      if (f.k === 'arena') board.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,5px)' }, { transform: 'translate(5px,-4px)' }, { transform: 'translate(0,0)' }], { duration: 350, delay: 150 });
+      return;
+    }
+    if (f.k === 'fire' || f.k === 'land') {                     // огненный полёт или прыжок с неба
+      const fire = f.k === 'fire', hit = xy(f.hit), end = xy(f.to), show = f.dead ? () => {} : hide(f.to), me = fig(f.p), fly = fire ? 380 : 650;
+      me.classList.add(fire ? 'blaze' : 'holy');
+      const mid = [(a[0] + hit[0]) / 2, Math.min(a[1], hit[1]) - u * (fire ? .3 : 5)];
+      go(me, [{ transform: mv(a, 'scale(1)') }, { transform: mv(mid, 'scale(' + (fire ? 1.2 : 2) + ')') }, { transform: mv(hit, 'scale(1.1)') }], { duration: fly, easing: 'ease-in' });
+      if (fire) for (let j = 1; j <= 9; j++) { const k = j / 10, t = mk('aflame', '', u * .8), p = [a[0] + (hit[0] - a[0]) * k, a[1] + (hit[1] - a[1]) * k]; go(t, [{ transform: mv(p, 'scale(1)'), opacity: .95 }, { transform: mv([p[0], p[1] - u * .4], 'scale(.2)'), opacity: 0 }], { duration: 500, delay: fly * k, fill: 'both' }).onfinish = () => t.remove(); }
+      setTimeout(() => {
+        const boomEl = mk(fire ? 'aboom' : 'asun', '', u * (fire ? 3.2 : 5));
+        go(boomEl, [{ transform: mv(hit, 'scale(.15)'), opacity: 1 }, { transform: mv(hit, 'scale(1.15) rotate(40deg)'), opacity: 0 }], { duration: 700, easing: 'ease-out' }).onfinish = () => boomEl.remove();
+        bang(hit, fire ? '💥' : '☀️', 0);
+        board.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,4px)' }, { transform: 'translate(5px,-5px)' }, { transform: 'translate(0,0)' }], { duration: 250 });
+        go(me, [{ transform: mv(hit, 'scale(1.1)') }, { transform: mv(end, 'scale(1)') }], { duration: 250 }).onfinish = () => { show(); me.remove(); };
+      }, fly);
+      return;
+    }
     if (f.k === 'frost') {                                      // осколки льда слетаются на цель
       for (let j = 0; j < 10; j++) { const an = j * Math.PI / 5, far = [a[0] + Math.cos(an) * u * 1.9, a[1] + Math.sin(an) * u * 1.9], e = mk('ashard', '', u * .42); go(e, [{ transform: mv(far, 'rotate(' + (an * 180 / Math.PI - 90) + 'deg) scale(.4)'), opacity: 0 }, { opacity: 1, offset: .3 }, { transform: mv(a, 'rotate(' + (an * 180 / Math.PI - 90) + 'deg) scale(1)'), opacity: .9 }], { duration: 550, delay: j * 25, easing: 'ease-in', fill: 'both' }).onfinish = () => e.remove(); }
       bang(a, '❄️', 600); return;
@@ -791,6 +900,10 @@ window.Four = (() => {
     if (dotaReady('charge', o)) for (const i of dotaTargets('charge', o)) { const t = chargeTo(i).filter(k => val(k) >= 3 && !(S.b[k].shield > 0) && !threatened(S.b, k, o)); if (t.length && Math.random() < .35) { useDota('charge', o, i, pick(t)); return true; } }
     if (dotaReady('hook', o)) for (const i of dotaTargets('hook', o)) for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, dir = [Math.sin(a), Math.cos(a)], h = hookTrace(i, dir[0], dir[1], true).i; if (h >= 0 && enemy(o, h) && !hidden(h) && Math.random() < (val(h) >= 3 ? .4 : .03)) { useDota('hook', o, i, dir); return true; } }
     if (dotaReady('counter', o) && Math.random() < .3) { const t = dotaTargets('counter', o).filter(i => !(S.b[i].shield > 0) && RULES.value[S.b[i].t] >= 5 && threatened(S.b, i, o)); if (t.length) { useDota('counter', o, pick(t)); return true; } }
+    if (dotaReady('activate', o)) { const worth = remnants(o).filter(m => CELLS.some(k => enemy(o, k) && near(m.i, k, 1))), t = dotaTargets('activate', o).filter(i => RULES.value[S.b[i].t] <= 5); if (worth.length && t.length) { useDota('activate', o, pick(t)); for (let n = 0; n < 2 && S.dive && S.dive.o === o; n++) diveStep(o); return true; } }
+    if (dotaReady('remnant', o) && Math.random() < .35) for (const i of dotaTargets('remnant', o)) { const t = CELLS.filter(k => enemy(o, k) && !hidden(k) && near(i, k, 3) && !remnants(o).some(m => m.i === k)); if (t.length) { useDota('remnant', o, i, pick(t)); return true; } }
+    if (dotaReady('solar', o) && Math.random() < .4) { const spots = CELLS.filter(c => !foreign(o, c) && CELLS.filter(k => enemy(o, k) && !hidden(k) && inField(c, k)).length >= 2), t = dotaTargets('solar', o).filter(i => RULES.value[S.b[i].t] <= 5); if (spots.length && t.length) { useDota('solar', o, pick(t), pick(spots)); return true; } }
+    if (dotaReady('arena', o) && Math.random() < .2) for (const i of dotaTargets('arena', o)) { const spots = CELLS.filter(c => near(i, c, 1) && c !== i && CELLS.some(k => enemy(o, k) && S.b[k].t === 'Q' && inField(c, k))); if (spots.length) { useDota('arena', o, i, pick(spots)); return true; } }
     if (dotaReady('bind', o) && Math.random() < .4) { const t = dotaTargets('bind', o).filter(i => val(i) >= 3); if (t.length) { const i = pick(t); useDota('bind', o, i, pick(bindWith(o, i))); return true; } }
     if (dotaReady('frost', o) && Math.random() < .3) { const t = dotaTargets('frost', o).filter(i => val(i) >= 5); if (t.length) { useDota('frost', o, pick(t)); return true; } }
     if (dotaReady('zeus', o) && foes.length >= 6) { const m = dotaTargets('zeus', o); if (m.length) { useDota('zeus', o, pick(m)); return true; } }
@@ -876,7 +989,7 @@ window.Four = (() => {
     else if (a === 'souls') S.souls[o] += 20;
     else if (a === 'food') { S.food[o] = RULES.food; S.starve[o] = 0; }
     else if (a === 'cd') for (const k in S.cd[o]) S.cd[o][k] = 0;
-    else if (a === 'dota') S.dota[o][v] = DOTA[v].qty ? (S.dota[o][v] || 0) + DOTA[v].qty : 1;
+    else if (a === 'dota') { S.dota[o][v] = DOTA[v].qty ? (S.dota[o][v] || 0) + DOTA[v].qty : 1; if (v === 'remnant') S.dota[o].activate = 1; }
     else if (a === 'item') S.inv[o][v] = ITEMS[v].tool ? 1 : (S.inv[o][v] || 0) + (ITEMS[v].qty || 1);
     else if (a === 'spell') { if (!S.own[o].includes(v)) S.own[o].push(v); }
     else if (a === 'clear') { S.dota[o] = {}; S.inv[o] = {}; S.own[o] = []; if (S.armed && S.armed.o === o) S.armed = null; }
@@ -938,7 +1051,10 @@ window.Four = (() => {
       const night = isNight();
       if (night && !lit(i)) cls += ' dk';
       if (night && S.last && S.last.includes(i) && !lit(i)) cls = cls.replace(' last', '');
+      if ((S.arenas || []).some(a => inField(a.i, i))) cls += ' arenaf';
+      if ((S.solar || []).some(x => inField(x.i, i))) cls += ' solarf';
       if (S.puddles.includes(i)) in_ += '<i class="pud"></i>';
+      for (const m of S.rem || []) if (m.i === i) in_ += '<span class="remn" style="--c:' + SIDE[m.o].col + '"><img alt="" src="png/' + SIDE[m.o].sp + 'K.png"></span>';
       if (p && S.puddles.includes(i) && !p.boots && canDrown(p) && !hidden(i)) cls += ' sink' + Math.min(3, 1 + Math.floor(p.sink / 3));
       if (p && p.o === S.human && !S.over) cls += ' own';
       if (S.piles.includes(i) && !p) in_ += '<img class="pile" alt="" src="png/leafpile.png">';
@@ -968,7 +1084,7 @@ window.Four = (() => {
     }
     $('#fboard').innerHTML = h + [0, 1, 2, 3].map(mineBox).join('');
     S.dropped = null; S.fresh = [];
-    flyFx(); playFx(); playAct(); drawHook(); drawBonds(); if (S.summon != null) { summonFx(S.summon); S.summon = null; }
+    flyFx(); playFx(); playAct(); drawHook(); drawBonds(); drawFields(); if (S.summon != null) { summonFx(S.summon); S.summon = null; }
     paintNight();
     const sn = season(), night = isNight();
     let left = 1; while (nightAt(S.ply + left) === night && left < 30) left++;
@@ -979,7 +1095,7 @@ window.Four = (() => {
     $('#fseason').textContent = SEASONS[sn].ic + ' ' + SEASONS[sn].n + ' · ' + (night ? '🌙 ночь' : '☀️ день') + ' (ещё ' + left + ') · смена через ' + (RULES.seasonLen - S.ply % RULES.seasonLen);
     if (S.banner) { toast(S.banner); S.banner = null; }
     $('#falarm').classList.toggle('hidden', !S.missile);
-    $('#fstatus').textContent = S.over ? S.over : mt ? (aim ? (aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && aim !== 'dt:laguna' ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
+    $('#fstatus').textContent = S.over ? S.over : S.dive && mt ? 'Бум! Лететь дальше или остаться?' : mt ? (aim ? (aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && aim !== 'dt:laguna' ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('so:') ? 'Solar Guardian: куда прыгнуть' : aim.startsWith('ar:') ? 'Арена: выбери соседнюю клетку' : aim.startsWith('rm:') ? 'Remnant: где поставить клона' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
     const myC = S.contracts.filter(x => x.o === o), myM = S.miners.filter(x => x.o === o).length;
     const btn = (a, label, off, on) => '<button data-a="' + a + '"' + (off ? ' disabled' : '') + (on ? ' class="on"' : '') + '>' + label + '</button>';
     $('#fbar').innerHTML = ic('<div class="fres">🪙 ' + S.money[o] + ' · 💜 ' + S.cry[o] + ' · 💠 ' + S.mana[o] + '/' + RULES.manaMax + (myC.length ? ' · 🪂 через ' + myC.map(x => x.left).join(', ') : '') + '</div>' +
@@ -988,7 +1104,8 @@ window.Four = (() => {
       btn('mine', '⛏ В шахту<small>' + myM + '/' + RULES.minerMax + '</small>', !mt || myM >= RULES.minerMax, aim === 'mine') + btn('recall', '↩ Из шахты', !mt || !myM) +
       btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + (window.innerWidth >= 700 ? btn('view', isPc() ? '📱 Вид как на телефоне' : '🖥 Вид для компьютера', false) : '') + '</div>' +
       '<div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>' +
-      invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + '<div class="fver">версия 29.12 · 5</div>');
+      invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + (S.dive && mt ? '<div class="fdive">' + btn('fly:go', '☄️ Лететь дальше', false) + btn('fly:stop', '✋ Остаться здесь', false) + '</div>' : '') +
+      '<div class="fver">версия 29.12 · 6</div>');
     applyView();
     renderSheet();
     if (S.over) openSheet('over');
@@ -1083,6 +1200,8 @@ window.Four = (() => {
     if (k === 'dbg') { debugDo(v, a.split(':')[2]); save(); return render(); }
     if (k === 'magic' || k === 'casino' || k === 'mail' || k === 'shop' || k === 'bank' || k === 'dota') return openSheet(k);
     if (!myTurn()) return toast('Сейчас не твой ход.');
+    if (k === 'fly') { if (!S.dive) return; sheet = null; return v === 'go' ? diveStep(o) : endTurn(); }
+    if (S.dive) return toast('Сначала долети или останься.');
     if (['recall', 'mine', 'sp'].includes(k) && inCheck(S.b, o)) return toast('Сначала уйди из-под шаха.');
     if (k === 'mob') { if (!mobilize(o) && hungry(o)) toast('Король голодает — никто не идёт служить.'); }
     else if (k === 'red') {
@@ -1100,7 +1219,7 @@ window.Four = (() => {
       if (DOTA[v].passive) return toast('Пассивная способность: работает сама.');
       if (v === 'requiem' && disarm(o)) { save(); return render(); }
       if (DOTA[v].skill && v !== 'requiem' && inCheck(S.b, o)) return toast('Сначала уйди из-под шаха.');
-      if (aim && ((v === 'hook' && aim.startsWith('hk:')) || (v === 'charge' && aim.startsWith('ch:')) || (v === 'bind' && aim.startsWith('bd:')))) { aim = null; targets = []; return render(); }
+      if (aim && ((v === 'hook' && aim.startsWith('hk:')) || (v === 'charge' && aim.startsWith('ch:')) || (v === 'bind' && aim.startsWith('bd:')) || (v === 'solar' && aim.startsWith('so:')) || (v === 'arena' && aim.startsWith('ar:')) || (v === 'remnant' && aim.startsWith('rm:')))) { aim = null; targets = []; return render(); }
       sel = -1; aim = aim === a ? null : a; targets = aim && dotaReady(v, o) ? dotaTargets(v, o) : [];
       if (aim && !targets.length) { aim = null; toast('Некуда применить.'); }
     }
@@ -1116,7 +1235,7 @@ window.Four = (() => {
     save(); render();
   }
   function tap(i) {
-    if (!myTurn()) return;
+    if (!myTurn() || S.dive) return;
     if (aim) {
       const a = aim, ok = targets.includes(i); aim = null; targets = [];
       if (!ok) return render();
@@ -1127,6 +1246,12 @@ window.Four = (() => {
       if (a.startsWith('ch:')) return useDota('charge', S.turn, +a.slice(3), i);
       if (a === 'dt:bind') { aim = 'bd:' + i; targets = bindWith(S.turn, i); return render(); }
       if (a.startsWith('bd:')) return useDota('bind', S.turn, +a.slice(3), i);
+      if (a === 'dt:solar') { aim = 'so:' + i; targets = CELLS.filter(k => !foreign(S.turn, k)); return render(); }
+      if (a === 'dt:arena') { aim = 'ar:' + i; targets = CELLS.filter(k => k !== i && near(i, k, 1)); return render(); }
+      if (a === 'dt:remnant') { aim = 'rm:' + i; targets = CELLS.filter(k => near(i, k, 3) && !remnants(S.turn).some(m => m.i === k)); return render(); }
+      if (a.startsWith('so:')) return useDota('solar', S.turn, +a.slice(3), i);
+      if (a.startsWith('ar:')) return useDota('arena', S.turn, +a.slice(3), i);
+      if (a.startsWith('rm:')) return useDota('remnant', S.turn, +a.slice(3), i);
       if (a.startsWith('dt:')) return useDota(a.slice(3), S.turn, i);
       if (a.startsWith('red:')) return redeem(S.turn, a.slice(4), i);
       if (a.startsWith('it:')) { useItem(a.slice(3), S.turn, i); save(); return render(); }
@@ -1165,7 +1290,7 @@ window.Four = (() => {
     };
     board.addEventListener('pointerdown', e => {
       if (hooking()) { stop(); aiming = true; e.preventDefault(); point(e); return; }
-      const c = e.target.closest('.fc'); stop(); if (!c || !S || e.button > 0) return;
+      const c = e.target.closest('.fc'); stop(); if (!c || !S || S.dive || e.button > 0) return;
       const i = +c.dataset.i, own = myTurn() && !aim && S.b[i] && S.b[i].o === S.human;
       drag = { i, x: e.clientX, y: e.clientY, own, was: sel === i, moved: false, img: own ? c.querySelector('.fpc') : null, w: c.offsetWidth };
       if (own) { sel = i; targets = legalFrom(i); mark(); }

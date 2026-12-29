@@ -1763,5 +1763,18 @@
 "Цепь Гримстроука":"Soulbind",
 "враг в 3 клетках от твоей фигуры 2 хода скован льдом: не ходит, но способности на него и от него действуют":"an enemy within 3 squares of your piece is locked in ice for 2 turns: it cannot move, but abilities still work",
 "связывает двух врагов (до 2 клеток друг от друга) на 4 хода: урон одному получает и второй. Если один умер — второй получает 1 урон":"links two enemies (up to 2 squares apart) for 4 turns: damage to one hits the other too. If one dies, the other takes 1 damage",
-"Цепь: выбери вторую фигуру":"Chain: pick the second piece"
+"Цепь: выбери вторую фигуру":"Chain: pick the second piece",
+"Арена Марса":"Arena of Blood",
+"фигура отмечает точку не на чужой стороне: там свет. В начале твоего хода она прыгает туда и бьёт всех врагов в зоне на 1":"your piece marks a spot outside enemy sides and lights it up. At the start of your turn it leaps there and hits every enemy in the area for 1",
+"арена вокруг соседней с фигурой клетки на 4 хода: обычным ходом не войти, не выйти и не пройти сквозь. Королям можно":"an arena around a square next to your piece for 4 turns: normal moves cannot enter, leave or pass through. Kings can",
+"огненный клон короля в 3 клетках от фигуры, до 3 штук. В комплекте Activate Fire Remnant":"a fiery king clone within 3 squares of your piece, up to 3. Comes with Activate Fire Remnant",
+"фигура летит по клонам и взрывает их: 2 урона вокруг. После каждого можно остаться":"your piece flies to each clone and detonates it: 2 damage around. You may stop after any of them",
+"Solar Guardian: куда прыгнуть":"Solar Guardian: where to leap",
+"Арена: выбери соседнюю клетку":"Arena: pick an adjacent square",
+"Remnant: где поставить клона":"Remnant: where to put the clone",
+"Бум! Лететь дальше или остаться?":"Boom! Fly on or stay?",
+"☄️ Лететь дальше":"☄️ Fly on",
+"✋ Остаться здесь":"✋ Stay here",
+"Сначала долети или останься.":"Finish the flight first.",
+"Solar Guardian приземлился":"Solar Guardian landed"
 };
