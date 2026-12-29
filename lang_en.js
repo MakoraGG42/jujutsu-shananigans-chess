@@ -1776,5 +1776,7 @@
 "☄️ Лететь дальше":"☄️ Fly on",
 "✋ Остаться здесь":"✋ Stay here",
 "Сначала долети или останься.":"Finish the flight first.",
-"Solar Guardian приземлился":"Solar Guardian landed"
+"Solar Guardian приземлился":"Solar Guardian landed",
+"огненный клон короля в 3 клетках от фигуры, только один, ход не тратит. В комплекте Activate Fire Remnant":"a fiery king clone within 3 squares of your piece, only one, does not use your turn. Comes with Activate Fire Remnant",
+"фигура летит к клону и взрывает его: 2 урона вокруг. Тратит ход":"your piece flies to the clone and detonates it: 2 damage around. Uses your turn"
 };
