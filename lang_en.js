@@ -1788,5 +1788,13 @@
 "Вылезти":"Burst out",
 "выйти":"leave",
 "фигура вылезла из носителя":"a piece burst out of its host",
-"Носитель сейчас в воздухе.":"The host is in the air right now."
+"Носитель сейчас в воздухе.":"The host is in the air right now.",
+"крадёт у вражеского короля последнюю способность его цвета на 10 твоих ходов. Мана и отдых как у оригинала, украденная одна":"steals the last ability used by an enemy king's colour for 10 of your turns. Same mana and cooldown as the original, one stolen at a time",
+"украденная способность пропала":"the stolen ability is gone",
+" украли: ":" stole: ",
+"ходов: ":"turns: ",
+"вылезай":"get out",
+"Выбери короля. Украсть можно последнюю способность его цвета.":"Pick a king. You can steal the last ability his colour used.",
+"ещё ничего не колдовали":"no spells cast yet",
+" · эта способность у тебя уже есть":" · you already have this ability"
 };

@@ -239,3 +239,10 @@
 #four.wdesk:has(.fskills .fitems>:nth-child(7)){--fs-cut:50px}
 #four.wdesk .fskills .fitems:has(>:nth-child(13)) button{width:calc((100% - 35px)/8)}
 #four.wdesk .fskills .fitems:has(>:nth-child(13)) button b{font-size:9px}
+
+/* Spell Steal */
+#fbar .fskills button[data-s]{position:relative;overflow:visible!important;border:2px solid #3df27a!important;box-shadow:0 0 10px #3df27a88;margin-top:9px}
+.fskills button em.fstl{position:absolute;left:50%;top:-10px;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:10px;font-weight:900;line-height:14px;padding:0 5px;border-radius:7px;background:#3df27a;color:#06210f}
+.asteal{border-radius:50%;border:4px dashed #3df27a;box-shadow:0 0 18px #3df27a99,inset 0 0 18px #3df27a99;box-sizing:border-box}
+.agreen{border-radius:50%;background:radial-gradient(closest-side,#fff,#7dffa8 35%,#0a9a3c99 65%,#0000)}
+.aloot{display:flex;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(closest-side,#c8ffd9ee,#1fbf5acc 70%,#0000)}
