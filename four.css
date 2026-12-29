@@ -172,23 +172,23 @@
 .fskills button[data-p]{border:1px dashed #b33;opacity:.85}
 .fc.thirst{box-shadow:inset 0 0 8px 3px #e3141a}
 /* ===== компьютер: лавки справа, инвентарь слева, крупные способности под доской ===== */
-@media (min-width:1000px) and (pointer:fine){
-  #four{display:grid;--fs:min(calc(100vh - 318px),calc(100vw - 580px),760px);grid-template-columns:230px var(--fs) 300px;grid-template-rows:repeat(7,auto) 1fr;column-gap:16px;justify-content:center;align-content:start;justify-items:stretch}
-  #four.hidden{display:none}
-  #fplayers{grid-area:1/2}.ftop{grid-area:2/2}#fseason{grid-area:3/2}.fwrap{grid-area:4/2}
-  #fbar{display:contents}
-  #fbar>.fres{grid-area:5/2}#fbar>.ffood{grid-area:6/2}
-  .fskills{grid-area:7/2;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px}
-  .fskills .fmana{flex-basis:100%;display:block;position:relative;height:18px;border-radius:9px;background:#0009;border:1px solid #3a5a8a;overflow:hidden}.fmana i{display:block;height:100%;background:linear-gradient(90deg,#1f4fd0,#48c0ff)}.fmana b{position:absolute;inset:0;text-align:center;font-size:12px;line-height:18px}
-  .fskills .fitems,.fskills .fspells{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-  .fskills .fitems button,.fskills .fspells button{width:86px;height:86px;border-radius:14px;border:2px solid #6b5a33;justify-content:center;gap:2px;padding:4px}
-  .fskills button span{font-size:32px;line-height:36px}.fskills .fitems b,.fskills .fspells b{display:block;font-size:11px;line-height:1.1}.fskills button small{font-size:15px;font-weight:900;opacity:1;color:#8fd8ff}
-  .finv{display:flex;flex-direction:column;gap:8px;grid-area:1/1/9/2;align-self:start;background:#0006;border:1px solid #6b5a33;border-radius:14px;padding:10px;min-height:60vh;box-sizing:border-box}
-  .finv h4{display:block;margin:0;color:#ffd84a;text-align:center}.finv p{display:block;margin:8px 0;text-align:center;opacity:.6}
-  .finv .fitems{display:flex;flex-direction:column;gap:6px}
-  .finv .fitems button{width:100%;flex-direction:row;gap:10px;padding:8px 10px;text-align:left}.finv .fitems b{display:block;flex:1;font-size:13px}.finv .fitems button span{width:30px;text-align:center}.finv .fitems small{font-size:14px;font-weight:900}
-  .fside{display:flex;flex-direction:column;gap:10px;grid-area:1/3/9/4;align-self:start}
-  .fside .fbtns{grid-template-columns:repeat(2,1fr)!important;gap:8px}.fside .fbtns button{font-size:13px!important;min-height:52px;justify-content:center}
-  .fside .fbtns button[data-a=dota]{min-height:66px;font-size:18px!important;border:2px solid #ffd84a;background:#8a1f1f}
-  .fside .flog{font-size:12px;text-align:left}
-}
+#four.wdesk{display:grid;--side-l:clamp(170px,17vw,230px);--side-r:clamp(220px,22vw,300px);--fs:max(340px,min(calc(100vh - 318px),calc(100vw - var(--side-l) - var(--side-r) - 60px),760px));grid-template-columns:var(--side-l) var(--fs) var(--side-r);grid-template-rows:repeat(7,auto) 1fr;column-gap:16px;justify-content:center;align-content:start;justify-items:stretch}
+#four.wdesk.hidden{display:none}
+#four.wdesk #fplayers{grid-area:1/2}#four.wdesk .ftop{grid-area:2/2}#four.wdesk #fseason{grid-area:3/2}#four.wdesk .fwrap{grid-area:4/2}
+#four.wdesk #fbar{display:contents}
+#four.wdesk #fbar>.fres{grid-area:5/2}#four.wdesk #fbar>.ffood{grid-area:6/2}
+#four.wdesk .fskills{grid-area:7/2;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:8px}
+#four.wdesk .fskills .fmana{flex-basis:100%;display:block;position:relative;height:18px;border-radius:9px;background:#0009;border:1px solid #3a5a8a;overflow:hidden}#four.wdesk .fmana i{display:block;height:100%;background:linear-gradient(90deg,#1f4fd0,#48c0ff)}#four.wdesk .fmana b{position:absolute;inset:0;text-align:center;font-size:12px;line-height:18px}
+#four.wdesk .fskills .fitems,#four.wdesk .fskills .fspells{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#four.wdesk .fskills .fitems button,#four.wdesk .fskills .fspells button{width:86px;height:86px;border-radius:14px;border:2px solid #6b5a33;justify-content:center;gap:2px;padding:4px}
+#four.wdesk .fskills button span{font-size:32px;line-height:36px}#four.wdesk .fskills .fitems b,#four.wdesk .fskills .fspells b{display:block;font-size:11px;line-height:1.1}#four.wdesk .fskills button small{font-size:15px;font-weight:900;opacity:1;color:#8fd8ff}
+#four.wdesk .fver{grid-area:8/2}
+#four.wdesk .finv{display:flex;flex-direction:column;gap:8px;grid-area:1/1/9/2;align-self:start;background:#0006;border:1px solid #6b5a33;border-radius:14px;padding:10px;min-height:60vh;box-sizing:border-box}
+#four.wdesk .finv h4{display:block;margin:0;color:#ffd84a;text-align:center}#four.wdesk .finv p{display:block;margin:8px 0;text-align:center;opacity:.6}
+#four.wdesk .finv .fitems{display:flex;flex-direction:column;gap:6px}
+#four.wdesk .finv .fitems button{width:100%;flex-direction:row;gap:10px;padding:8px 10px;text-align:left}#four.wdesk .finv .fitems b{display:block;flex:1;font-size:13px}#four.wdesk .finv .fitems button span{width:30px;text-align:center}#four.wdesk .finv .fitems small{font-size:14px;font-weight:900}
+#four.wdesk .fside{display:flex;flex-direction:column;gap:10px;grid-area:1/3/9/4;align-self:start}
+#four.wdesk .fside .fbtns{grid-template-columns:repeat(2,1fr)!important;gap:8px}#four.wdesk .fside .fbtns button{font-size:13px!important;min-height:52px;justify-content:center}
+#four.wdesk .fside .fbtns button[data-a=dota]{min-height:66px;font-size:18px!important;border:2px solid #ffd84a;background:#8a1f1f}
+#four.wdesk .fside .flog{font-size:12px;text-align:left}.fver{font-size:10px;opacity:.45;text-align:center;order:9}
+#four .fbtns button[data-a=view]{grid-column:1/-1;background:#333}

@@ -727,12 +727,17 @@ window.Four = (() => {
       '<div class="ffood' + (S.food[o] <= 4 ? ' low' : '') + '"><span>🍗</span><div><i style="width:' + S.food[o] / RULES.food * 100 + '%"></i></div><b>' + S.food[o] + '/' + RULES.food + '</b></div>' +
       '<div class="fside"><div class="fbtns">' + btn('mob', '📝 Мобилизация<small>' + RULES.mobCost + ' 🪙</small>', !mt || S.money[o] < RULES.mobCost || myC.length >= RULES.mobMax) +
       btn('mine', '⛏ В шахту<small>' + myM + '/' + RULES.minerMax + '</small>', !mt || myM >= RULES.minerMax, aim === 'mine') + btn('recall', '↩ Из шахты', !mt || !myM) +
-      btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + '</div>' +
+      btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + (window.innerWidth >= 700 ? btn('view', isPc() ? '📱 Вид как на телефоне' : '🖥 Вид для компьютера', false) : '') + '</div>' +
       '<div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>' +
-      invHtml(o, mt, btn) + skillsHtml(o, mt, btn));
+      invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + '<div class="fver">версия 29.12 · 3</div>');
+    applyView();
     renderSheet();
     if (S.over) openSheet('over');
   }
+  /* вид для компьютера: сам включается на широком окне, кнопкой можно переключить вручную */
+  const isPc = () => { let v = null; try { v = localStorage.getItem('spgView'); } catch (e) {} return v ? v === 'pc' : window.innerWidth >= 900 && window.innerHeight >= 480; };
+  const applyView = () => root && root.classList.toggle('wdesk', window.innerWidth >= 700 && isPc());
+  window.addEventListener('resize', () => { applyView(); if (S && root && !root.classList.contains('hidden')) render(); });
   /* инвентарь (предметы) и полоска способностей: на телефоне идут подряд, на компьютере — слева и под доской */
   function invHtml(o, mt, btn) {
     const dota = Object.keys(DOTA).filter(id => !DOTA[id].skill && S.dota[o][id]).map(id => { const d = DOTA[id];
@@ -814,6 +819,7 @@ window.Four = (() => {
     if (k === 'menu') { if (!net) clearTimeout(timer); return openSheet('menu'); }
     if (!S) return;
     const o = S.human;
+    if (k === 'view') { try { localStorage.setItem('spgView', isPc() ? 'phone' : 'pc'); } catch (e) {} return render(); }
     if (k === 'debug') { if (!debugOn()) return; dbgSide = o; dbgNote = ''; return openSheet(k); }
     if (k === 'dbg') { debugDo(v, a.split(':')[2]); save(); return render(); }
     if (k === 'magic' || k === 'casino' || k === 'mail' || k === 'shop' || k === 'bank' || k === 'dota') return openSheet(k);

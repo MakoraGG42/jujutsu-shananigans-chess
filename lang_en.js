@@ -1745,5 +1745,8 @@
 "пассив":"passive",
 "пассивно: враги с 1–2 здоровья всегда видны тебе в темноте":"passive: enemies with 1–2 health are always visible to you in the dark",
 "пассивно: берёшь фигуру — её хозяин теряет 1 ману":"passive: when you take a piece, its owner loses 1 mana",
-"Пассивная способность: работает сама.":"Passive ability: it works by itself."
+"Пассивная способность: работает сама.":"Passive ability: it works by itself.",
+"📱 Вид как на телефоне":"📱 Phone view",
+"🖥 Вид для компьютера":"🖥 Computer view",
+"версия ":"version "
 };
