@@ -1778,5 +1778,7 @@
 "Сначала долети или останься.":"Finish the flight first.",
 "Solar Guardian приземлился":"Solar Guardian landed",
 "огненный клон короля в 3 клетках от фигуры, только один, ход не тратит. В комплекте Activate Fire Remnant":"a fiery king clone within 3 squares of your piece, only one, does not use your turn. Comes with Activate Fire Remnant",
-"фигура летит к клону и взрывает его: 2 урона вокруг. Тратит ход":"your piece flies to the clone and detonates it: 2 damage around. Uses your turn"
+"фигура летит к клону и взрывает его: 2 урона вокруг. Тратит ход":"your piece flies to the clone and detonates it: 2 damage around. Uses your turn",
+"огненный клон короля в 3 клетках от фигуры, по одному за ход (не тратя ход), до 3 штук. В комплекте Activate Fire Remnant":"a fiery king clone within 3 squares of your piece, one per turn (does not use the turn), up to 3. Comes with Activate Fire Remnant",
+"фигура летит по клонам и взрывает их: 2 урона вокруг, после каждого можно остаться. Тратит ход":"your piece flies to each clone and detonates it: 2 damage around, you may stop after any of them. Uses your turn"
 };
