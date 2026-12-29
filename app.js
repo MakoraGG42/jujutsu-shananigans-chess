@@ -51,6 +51,7 @@
 
   /* ---------- настройки игрока ---------- */
   const SETTINGS = { cutscene: true, phrases: true, effects: true, noBlood: false, debug: false };
+  window.gameSettings = SETTINGS;                             // нужно режиму «на четверых» для отладки
   try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('chess_settings') || '{}')); } catch (e) {}
   const saveSettings = () => { try { localStorage.setItem('chess_settings', JSON.stringify(SETTINGS)); } catch (e) {} };
 

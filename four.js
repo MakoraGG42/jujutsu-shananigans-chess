@@ -53,7 +53,7 @@ window.Four = (() => {
   };
   /* ---------- вещи из Dota 2: меняющийся прилавок за монеты ---------- */
   const DOTA = {                                              // skill — способность
-    eul:     { ic: '🌪️', name: 'Еул (веер)', price: 8,  mana: 3, cd: 6, note: 'любая фигура до 3 клеток от твоих 2 хода висит над клеткой. Под неё можно встать. Урон от способностей она получает' },
+    eul:     { ic: '🌪️', name: 'Еул (веер)', price: 4,  mana: 3, cd: 6, note: 'любая фигура до 3 клеток от твоих 2 хода висит над клеткой. Под неё можно встать. Урон от способностей она получает' },
     blink:   { ic: '🗡️', name: 'Блинк',      price: 10, mana: 2, cd: 6, note: 'прыжок своей фигуры на пустую клетку до 3 клеток (вместо хода)' },
     flask:   { ic: '🧪', name: 'Фласки ×2',  price: 4,  mana: 0, cd: 0, qty: 2, note: '+2 здоровья своей фигуре' },
     dagon:   { ic: '🪄', name: 'Дагон',      price: 12, mana: 3, cd: 5, note: '2 урона вражеской фигуре' },
@@ -63,7 +63,7 @@ window.Four = (() => {
     ravage:  { ic: '🌊', name: 'Прилив',     price: 14, mana: 4, cd: 8, skill: true, note: 'враги в 2 клетках от твоей фигуры замирают на ход' },
     laguna:  { ic: '🔥', name: 'Лагуна',     price: 15, mana: 4, cd: 6, skill: true, note: '5 урона одной вражеской фигуре' }
   };
-  const STOCK = { every: 16, items: 3, skills: 2, air: 2, range: 3, souls: 20, hit: .55 };
+  const STOCK = { every: 16, skills: 4, air: 2, range: 3, souls: 20, hit: .55 };
   const SIDE = [
     { name: 'Белые', sp: 'w', col: '#f3efe2' }, { name: 'Красные', sp: 'r', col: '#e8463c' },
     { name: 'Чёрные', sp: 'b', col: '#8a8f9c' }, { name: 'Фиолетовые', sp: 'v', col: '#a660eb' }
@@ -135,7 +135,7 @@ window.Four = (() => {
     sel = -1; aim = null; say('Партия началась. Первыми ходят белые.'); save(); render(); next(false);
   }
   const save = () => { if (net) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (!s || !s.b || s.over) return null; if (!s.stock) Object.assign(s, { souls: [0, 0, 0, 0], dota: [{}, {}, {}, {}], fx: null, air: [], armed: null, stock: { items: ['eul', 'blink', 'flask'], skills: ['requiem', 'zeus'], at: s.ply } }); return s; } catch (e) { return null; } };
+  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (!s || !s.b || s.over) return null; if (!s.stock) Object.assign(s, { souls: [0, 0, 0, 0], dota: [{}, {}, {}, {}], fx: null, air: [], armed: null, stock: { skills: ['requiem', 'zeus', 'ravage', 'laguna'], at: s.ply } }); return s; } catch (e) { return null; } };
   const say = t => { S.log.unshift(t); S.log.length = Math.min(S.log.length, 30); };
 
   /* ---------- урон, гибель, выбывание ---------- */
@@ -414,16 +414,18 @@ window.Four = (() => {
   }
 
   /* ---------- дота: прилавок, предметы, способности ---------- */
+  const dotaPool = skill => Object.keys(DOTA).filter(id => !!DOTA[id].skill === skill);
+  const rotating = () => dotaPool(true).length > STOCK.skills;  // менять товар есть смысл, когда способностей больше, чем мест
+  const onSale = skill => !skill ? dotaPool(false) : rotating() ? S.stock.skills : dotaPool(true);   // предметы продаются всегда все
   function restock(first) {
     const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    const pool = skill => mix(Object.keys(DOTA).filter(id => !!DOTA[id].skill === skill));
-    S.stock = first ? { items: ['eul'].concat(pool(false).filter(id => id !== 'eul')).slice(0, STOCK.items), skills: ['requiem'].concat(pool(true).filter(id => id !== 'requiem')).slice(0, STOCK.skills), at: S.ply }
-      : { items: pool(false).slice(0, STOCK.items), skills: pool(true).slice(0, STOCK.skills), at: S.ply };
-    if (!first) say('🛒 В дота-лавку завезли новый товар');
+    const pool = mix(dotaPool(true));
+    S.stock = { skills: (first ? ['requiem'].concat(pool.filter(id => id !== 'requiem')) : pool).slice(0, STOCK.skills), at: S.ply };
+    if (!first && rotating()) say('🛒 В дота-лавку завезли новый товар');
   }
   function buyDota(id, o) {
     const d = DOTA[id];
-    if (!d || !S.stock.items.concat(S.stock.skills).includes(id) || S.money[o] < d.price || (!d.qty && S.dota[o][id])) return false;
+    if (!d || !onSale(!!d.skill).includes(id) || S.money[o] < d.price || (!d.qty && S.dota[o][id])) return false;
     S.money[o] -= d.price; S.dota[o][id] = (S.dota[o][id] || 0) + (d.qty || 1); return true;
   }
   const dotaReady = (id, o) => { const d = DOTA[id]; return !(id === 'requiem' && S.armed) && !!S.dota[o][id] && !S.cd[o][id] && S.mana[o] >= d.mana && !(d.skill && hungry(o)) && !(id === 'requiem' && !S.souls[o]); };
@@ -523,7 +525,7 @@ window.Four = (() => {
     }
   }
   function botDota(o) {                                       // true — бот потратил на это ход
-    for (const id of S.stock.skills.concat('eul')) if (S.stock.items.concat(S.stock.skills).includes(id) && S.money[o] >= DOTA[id].price + 3 && buyDota(id, o)) say('🛒 ' + SIDE[o].name + ' купили: ' + DOTA[id].name);
+    for (const id of onSale(true).concat('eul')) if (S.money[o] >= DOTA[id].price + 3 && buyDota(id, o)) say('🛒 ' + SIDE[o].name + ' купили: ' + DOTA[id].name);
     const foes = CELLS.filter(i => enemy(o, i)), val = i => RULES.value[S.b[i].t];
     if (dotaReady('eul', o) && Math.random() < .5) { const t = dotaTargets('eul', o).filter(i => enemy(o, i) && val(i) >= 5); if (t.length) useDota('eul', o, pick(t)); }
     if (dotaReady('requiem', o)) {
@@ -601,6 +603,34 @@ window.Four = (() => {
       S.favor[o] = Math.max(0, S.favor[o] - w.cost);
     }
     S.letters[o].unshift(text); S.letters[o].length = Math.min(S.letters[o].length, 6); if (o === S.human) { pigeon(); toast('🕊️ mr. HandSon✌: ' + text); }
+  }
+  const debugOn = () => !net && !!(window.gameSettings && window.gameSettings.debug);
+  let dbgSide = 0, dbgNote = '';
+  function debugDo(a, v) {
+    if (!debugOn() || !S || S.over) return;
+    if (a === 'side') { dbgSide = +v; dbgNote = ''; return; }
+    const o = dbgSide; if (!S.alive[o]) return void (dbgNote = 'Эта сторона уже выбыла.');
+    dbgNote = 'Готово.';
+    if (a === 'money') S.money[o] += 50;
+    else if (a === 'cry') S.cry[o] += 10;
+    else if (a === 'mana') S.mana[o] = RULES.manaMax;
+    else if (a === 'souls') S.souls[o] += 20;
+    else if (a === 'food') { S.food[o] = RULES.food; S.starve[o] = 0; }
+    else if (a === 'cd') for (const k in S.cd[o]) S.cd[o][k] = 0;
+    else if (a === 'dota') S.dota[o][v] = DOTA[v].qty ? (S.dota[o][v] || 0) + DOTA[v].qty : 1;
+    else if (a === 'item') S.inv[o][v] = ITEMS[v].tool ? 1 : (S.inv[o][v] || 0) + (ITEMS[v].qty || 1);
+    else if (a === 'spell') { if (!S.own[o].includes(v)) S.own[o].push(v); }
+    else if (a === 'clear') { S.dota[o] = {}; S.inv[o] = {}; S.own[o] = []; if (S.armed && S.armed.o === o) S.armed = null; }
+  }
+  function debugHtml() {
+    const b = (a, label, on) => '<button data-a="dbg:' + a + '"' + (on ? ' class="on"' : '') + '>' + label + '</button>';
+    return '<h3>🛠 Отладка</h3><p>Кому выдавать:</p><div class="fdbg">' + SIDE.map((s, k) => b('side:' + k, s.name, k === dbgSide)).join('') + '</div>' +
+      '<p class="fhelp">' + ic('🪙' + S.money[dbgSide] + ' · 💜' + S.cry[dbgSide]) + ' · 💠' + S.mana[dbgSide] + ' · <i class="bsoul"></i>' + S.souls[dbgSide] + '</p>' +
+      '<div class="fdbg">' + b('money', '+50 монет') + b('cry', '+10 кристаллов') + b('mana', 'Полная мана') + b('souls', '+20 душ') + b('food', 'Накормить') + b('cd', 'Сбросить перезарядки') + '</div>' +
+      '<h4>Дота</h4><div class="fdbg">' + Object.keys(DOTA).map(id => b('dota:' + id, DOTA[id].ic + ' ' + DOTA[id].name)).join('') + '</div>' +
+      '<h4>Лавка</h4><div class="fdbg">' + Object.keys(ITEMS).map(id => b('item:' + id, ITEMS[id].name)).join('') + '</div>' +
+      '<h4>Магия</h4><div class="fdbg">' + Object.keys(SPELLS).map(id => b('spell:' + id, SPELLS[id].ic + ' ' + SPELLS[id].name)).join('') + '</div>' +
+      '<div class="fdbg">' + b('clear', 'Очистить инвентарь') + '</div>' + (dbgNote ? '<p>' + dbgNote + '</p>' : '');
   }
   function casino() {
     const o = S.human; if (S.money[o] < RULES.casino) return toast('Нужно ' + RULES.casino + ' монеты.');
@@ -691,7 +721,7 @@ window.Four = (() => {
       '<div class="ffood' + (S.food[o] <= 4 ? ' low' : '') + '"><span>🍗</span><div><i style="width:' + S.food[o] / RULES.food * 100 + '%"></i></div><b>' + S.food[o] + '/' + RULES.food + '</b></div>' +
       '<div class="fbtns">' + btn('mob', '📝 Мобилизация<small>' + RULES.mobCost + ' 🪙</small>', !mt || S.money[o] < RULES.mobCost || myC.length >= RULES.mobMax) +
       btn('mine', '⛏ В шахту<small>' + myM + '/' + RULES.minerMax + '</small>', !mt || myM >= RULES.minerMax, aim === 'mine') + btn('recall', '↩ Из шахты', !mt || !myM) +
-      btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + '</div>' +
+      btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + '</div>' +
       (Object.keys(S.dota[o]).some(id => S.dota[o][id]) ? '<div class="fitems">' + Object.keys(DOTA).filter(id => S.dota[o][id]).map(id => { const d = DOTA[id], on = id === 'requiem' && !!S.armed; return btn('dt:' + id, '<span>' + d.ic + '</span><small>' + (S.cd[o][id] ? '⏳' + S.cd[o][id] : d.qty ? '×' + S.dota[o][id] : d.mana ? d.mana + '💠' : '∞') + '</small>', !mt || (!dotaReady(id, o) && !on), aim === 'dt:' + id || on); }).join('') + '</div>' : '') +
       '<div class="fitems">' + Object.entries(ITEMS).filter(([id]) => S.inv[o][id]).map(([id, it]) => btn('it:' + id, '<img alt="" src="png/shop/' + it.ic + '.png"><small>' + (it.tool ? (S.cd[o][id] ? '⏳' + S.cd[o][id] : '∞') : '×' + S.inv[o][id]) + '</small>', !mt || (it.tool && S.cd[o][id] > 0), aim === 'it:' + id)).join('') + '</div>' +
       (S.own[o].length ? '<div class="fspells">' + S.own[o].map(id => btn('sp:' + id, SPELLS[id].ic + '<small>' + SPELLS[id].mana + '💠</small>', !mt || hungry(o) || S.mana[o] < SPELLS[id].mana, aim === id)).join('') + '</div>' : '') +
@@ -732,7 +762,8 @@ window.Four = (() => {
     if (sheet === 'shop') h = '<h3>🕯 Лавка</h3><p>Монет: ' + S.money[o] + ' · сытость ' + S.food[o] + '/' + RULES.food + '. Ход не тратится; купленное появится под кнопками.</p>' +
       Object.entries(ITEMS).filter(([, it]) => !it.loot).map(([id, it]) => row('item:' + id, '<img alt="" src="png/shop/' + it.ic + '.png">', it.name, it.note + (S.inv[o][id] && !it.tool ? ' · есть ' + S.inv[o][id] : ''), it.tool && S.inv[o][id] ? 'есть' : it.price + ' 🪙', !mt || S.money[o] < it.price || (it.tool && S.inv[o][id]))).join('');
     if (sheet === 'dota') { const list = ids => ids.map(id => { const d = DOTA[id], have = !d.qty && S.dota[o][id]; return row('dbuy:' + id, d.ic, d.name, d.note + (d.mana ? ' · ' + d.mana + ' маны' : '') + (d.cd ? ' · отдых ' + d.cd : '') + (d.qty && S.dota[o][id] ? ' · есть ' + S.dota[o][id] : ''), have ? 'есть' : d.price + ' 🪙', !mt || have || S.money[o] < d.price); }).join('');
-      h = '<h3>🛒 Дота-лавка</h3><p>Монет: ' + S.money[o] + ' · чёрных душ: ' + S.souls[o] + '. Новый товар через ходов: ' + Math.max(1, STOCK.every - (S.ply - S.stock.at)) + '.</p><h4>Предметы</h4>' + list(S.stock.items) + '<h4>Способности</h4>' + list(S.stock.skills) + '<p class="fhelp">Купленное остаётся у тебя. Предметы и Реквием не тратят ход (кроме Блинка), остальные способности тратят. Чёрные души дают за убийства.</p>'; }
+      h = '<h3>🛒 Дота-лавка</h3><p>Монет: ' + S.money[o] + ' · чёрных душ: ' + S.souls[o] + (rotating() ? '. Новый товар через ходов: ' + Math.max(1, STOCK.every - (S.ply - S.stock.at)) : '') + '.</p><h4>Предметы</h4>' + list(onSale(false)) + '<h4>Способности</h4>' + list(onSale(true)) + '<p class="fhelp">Купленное остаётся у тебя. Предметы и Реквием не тратят ход (кроме Блинка), остальные способности тратят. Чёрные души дают за убийства.</p>'; }
+    if (sheet === 'debug') h = debugHtml();
     if (sheet === 'magic') h = '<h3>🧙 Лавка Мерлина</h3><p>Монет: ' + S.money[o] + '. Купленное появится под кнопками, колдовство тратит ход.</p>' +
       row('mana', '💠', '+5 маны', 'за кристалл', RULES.manaCry + ' 💜', !mt || S.cry[o] < RULES.manaCry || S.mana[o] >= RULES.manaMax) +
       row('elite', '🐴', 'Конь-контрактник', 'прыгнет на парашюте через ' + RULES.mobWait + ' хода', RULES.eliteCost + ' 💜', !mt || S.cry[o] < RULES.eliteCost || S.contracts.filter(x => x.o === o).length >= RULES.mobMax) +
@@ -761,6 +792,8 @@ window.Four = (() => {
     if (k === 'menu') { if (!net) clearTimeout(timer); return openSheet('menu'); }
     if (!S) return;
     const o = S.human;
+    if (k === 'debug') { if (!debugOn()) return; dbgSide = o; dbgNote = ''; return openSheet(k); }
+    if (k === 'dbg') { debugDo(v, a.split(':')[2]); save(); return render(); }
     if (k === 'magic' || k === 'casino' || k === 'mail' || k === 'shop' || k === 'bank' || k === 'dota') return openSheet(k);
     if (!myTurn()) return toast('Сейчас не твой ход.');
     if (['recall', 'mine', 'sp'].includes(k) && inCheck(S.b, o)) return toast('Сначала уйди из-под шаха.');

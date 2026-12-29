@@ -1732,5 +1732,13 @@
 " купили: ":" bought: ",
 ": выбери, кто кастует":": choose who casts",
 ": выбери фигуру":": choose a piece",
-"Блинк: выбери, куда прыгнуть":"Blink: choose where to jump"
+"Блинк: выбери, куда прыгнуть":"Blink: choose where to jump",
+"Кому выдавать:":"Give to:",
+"+50 монет":"+50 coins",
+"+10 кристаллов":"+10 crystals",
+"Полная мана":"Full mana",
+"+20 душ":"+20 souls",
+"Эта сторона уже выбыла.":"This side is already out.",
+"Дота":"Dota",
+"Готово.":"Done."
 };

@@ -159,3 +159,6 @@
 #pzlayer b{font-size:26px;letter-spacing:2px}#pzlayer button{border:1px solid #fff8;border-radius:12px;background:#000a;color:#fff;font-weight:800;padding:10px 22px;cursor:pointer;min-width:200px}
 .pzmsg{position:fixed;left:0;right:0;bottom:18%;z-index:410;text-align:center;color:#fff;font-size:15px;font-weight:700;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;animation:pzup 2.6s ease-out forwards}
 @keyframes pzup{0%{transform:translateY(16px);opacity:0}12%{opacity:1}65%{opacity:1}100%{transform:translateY(-70px);opacity:0}}
+
+.fdbg{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin:4px 0}.fdbg button{border:1px solid #6b5a33;border-radius:8px;background:#3a2f1c;color:#fff;font-weight:800;font-size:12px;padding:8px 4px;cursor:pointer}.fdbg button.on{border-color:#ffd84a;background:#5a4a20}
+.fbtns button[data-a=debug]{grid-column:1/-1;background:#1f3d5a}
