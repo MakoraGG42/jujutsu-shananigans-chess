@@ -1748,5 +1748,20 @@
 "Пассивная способность: работает сама.":"Passive ability: it works by itself.",
 "📱 Вид как на телефоне":"📱 Phone view",
 "🖥 Вид для компьютера":"🖥 Computer view",
-"версия ":"version "
+"версия ":"version ",
+"Хук Пуджа":"Meat Hook",
+"Разгон Баратрума":"Charge of Darkness",
+"целишься сам на 6 клеток: первая фигура на пути получает 2 урона и притягивается вплотную. Своих тянет без урона":"aim yourself, 6 squares: the first piece in the way takes 2 damage and is pulled next to you. Your own pieces are pulled unharmed",
+"своя фигура несётся через всё поле к врагу: 1 урон, отталкивает на клетку и оглушает на ход":"your piece charges across the whole board into an enemy: 1 damage, knocks it back a square and stuns it for a turn",
+"щит своей фигуре на 2 хода: нацеленное заклинание отражается в того, кто колдовал, и щит тратится":"shield your piece for 2 turns: a targeted spell bounces back to its caster and the shield is used up",
+"Хук: прицелься и отпусти":"Hook: aim and release",
+"Разгон: выбери, в кого врезаться":"Charge: pick who to ram",
+"заклинание отражено":"spell reflected",
+"хук мимо":"hook missed",
+"хук отскочил от короля":"the hook bounced off the king",
+"Заморозка ЦМ":"Frostbite",
+"Цепь Гримстроука":"Soulbind",
+"враг в 3 клетках от твоей фигуры 2 хода скован льдом: не ходит, но способности на него и от него действуют":"an enemy within 3 squares of your piece is locked in ice for 2 turns: it cannot move, but abilities still work",
+"связывает двух врагов (до 2 клеток друг от друга) на 4 хода: урон одному получает и второй. Если один умер — второй получает 1 урон":"links two enemies (up to 2 squares apart) for 4 turns: damage to one hits the other too. If one dies, the other takes 1 damage",
+"Цепь: выбери вторую фигуру":"Chain: pick the second piece"
 };
