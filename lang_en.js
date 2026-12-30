@@ -1796,5 +1796,18 @@
 "вылезай":"get out",
 "Выбери короля. Украсть можно последнюю способность его цвета.":"Pick a king. You can steal the last ability his colour used.",
 "ещё ничего не колдовали":"no spells cast yet",
-" · эта способность у тебя уже есть":" · you already have this ability"
+" · эта способность у тебя уже есть":" · you already have this ability",
+"невидимая мина в 2 клетках от фигуры, ход не тратит. Враг шагнул в 2 клетках от неё: 1 урон всем врагам вокруг. 3 заряда":"an invisible mine within 2 squares of your piece, does not use your turn. An enemy moves within 2 of it: 1 damage to every enemy around. 3 charges",
+"теневая копия своей фигуры на 7 твоих ходов. Ходит как оригинал, но не дальше 5 клеток от него":"a shadow copy of your piece for 7 of your turns. Moves like the original but never more than 5 squares from it",
+"Мина Течиса":"Techies Mine",
+"Тут уже лежит мина.":"There is already a mine here.",
+"мина обезврежена":"mine defused",
+"мина взорвалась":"mine exploded",
+"копия рассеялась":"the copy faded away",
+"Мина: куда поставить":"Mine: where to plant it",
+"Tempest: где появится копия":"Tempest: where the copy appears",
+"огненная молния по врагу в 2 клетках от твоей фигуры. 1 урон; добил — урон растёт до конца партии (после 3 нужно по два добивания на +1)":"a fiery bolt at an enemy within 2 of your piece. 1 damage; a kill raises it for the rest of the game (after 3 it takes two kills per +1)",
+"топор по врагу на 1–2 клетки по прямой или диагонали: пешке 2 урона, остальным 3. Добил — отдыха нет":"an axe on an enemy 1–2 squares away in a straight or diagonal line: 2 damage to a pawn, 3 to others. A kill means no cooldown",
+"добивание, топор снова готов":"finishing blow, the axe is ready again",
+"сила Fist of Death растёт, урон ":"Fist of Death grows stronger, damage "
 };
