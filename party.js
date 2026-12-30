@@ -100,6 +100,7 @@ window.Party = (() => {
     }
     const rx = receiver(m => {
       if (m.t === 'pause') { if (g.c === conn && !g.spec && started && m.d) { toGuests(m, g); Pause.remote(m.d); } return; }
+      if (g.c === conn && !g.spec && started && m.t === 'ev' && m.d && ad().event) { m.d.p = g.p; toGuests(m, g); ad().event(m.d); return; }   // просьбы вне очереди (призрак)
       if (g.c !== conn || g.spec || !started || m.t !== 'state' || m.mode !== mode || !base) return;   // зрителей не слушаем
       if (ad().writer(JSON.parse(base)) !== g.p) return;                  // не его очередь
       toGuests(m, g); accept(m);
@@ -157,6 +158,7 @@ window.Party = (() => {
       mode = m.mode;
       if (m.t === 'lobby') { me.p = m.p; me.spec = m.spec; n = m.n; view = 'room'; say(''); }
       else if (m.t === 'pause') Pause.remote(m.d);
+      else if (m.t === 'ev') { if (started && ad().event) ad().event(m.d); }
       else if (m.t === 'seat') { me.p = m.p; me.spec = m.spec; }
       else if (m.t === 'state' && me.p + (me.spec ? 1 : 0) > 0) { if (!started) { started = true; close(); } accept(m); }
     });
@@ -173,6 +175,7 @@ window.Party = (() => {
     push();
   }
   function sendPause(d) { if (!me || !started) return; const m = { t: 'pause', mode, d }; if (me.host) toGuests(m); else send(up, m); }
+  function sendEvent(d) { if (!me || !started || me.spec) return; d.p = me.p; const m = { t: 'ev', mode, d }; if (me.host) toGuests(m); else send(up, m); }
   function restart() { if (me && me.host && started) { n = Math.max(2, n); ad().start(n, opts, me); push(); } }
   function leave() { quit(); if (ad()) ad().leave(); }
 
@@ -221,5 +224,5 @@ window.Party = (() => {
     box.innerHTML = '<div>' + h + (msg ? '<p class="ptymsg">' + msg + '</p>' : '') + '<p class="ptyhint">' + Net.relayNote() + '</p>' + b('x', 'Назад', 'ghost') + '</div>';
     if (typed && box.querySelector('#ptyCode')) box.querySelector('#ptyCode').value = typed;
   }
-  return { register: (m, a) => { adapters[m] = a; }, open, leave, restart, active: () => !!me && started, sendPause };
+  return { register: (m, a) => { adapters[m] = a; }, open, leave, restart, active: () => !!me && started, sendPause, sendEvent };
 })();

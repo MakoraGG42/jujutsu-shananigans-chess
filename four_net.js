@@ -9,8 +9,10 @@ window.FourNet = (() => {
     start: 10000, max: 10000, swear: 800, kill: 300, late: 2000, stillLate: 300, calm: 50,   // порядочность
     good: 7000, great: 9000, term: 8,                                                       // кредит: порог и срок в своих ходах
     loans: [{ get: 10, back: 13, need: 7000 }, { get: 20, back: 25, need: 9000 }],
-    pturns: 3
+    pturns: 3, satPrice: 5, satTurns: 3, pay: 2,                                             // спутник, зарплата за подработку
+    every: 5, bonus: 2                                                                         // раз в 5 своих ходов: пособие или низкий приоритет
   };
+  const FOOD = [{ name: 'Бургер', ic: '🍔', price: 3, food: 6 }, { name: 'Королевский пир', ic: '🍗', price: 6, food: 99 }];
   const PRANKS = {
     zum:   { name: 'Звонки в «Зум-Зум»', ic: '📹', price: 2, note: 'настоящие видеозвонки: взял трубку — слушай до конца' },
     vib:   { name: 'Атака через «Вайбир»', ic: '🌷', price: 1, note: 'звонки и открытки от тёти Любы' },
@@ -18,7 +20,7 @@ window.FourNet = (() => {
     pizza: { name: 'Курьер с пиццей', ic: '🍕', price: 3, note: 'звонит в дверь и не уходит' }
   };
   const BOT_LINES = ['кто съел мою пешку', 'ребята, давайте жить дружно', 'я не бот, честно', 'гг будет скоро', 'у меня лаги', 'красивый ход был', 'кто-нибудь видел мои мины?', 'пойду посмотрю тиктоки'];
-  const URLS = { home: 'gorod.net', rep: 'poryadochnost.gov', bank: 'belybank.com', chat: 'chatik.su', tok: 'tiktak.tv', joke: 'joke.com' };
+  const URLS = { home: 'gorod.net', rep: 'poryadochnost.gov', bank: 'belybank.com', chat: 'chatik.su', work: 'podrabotka.ru', food: 'eda-dron.com', sat: 'sputnik.gov', tok: 'tiktak.tv', joke: 'joke.com' };
 
   /* маты: сравниваем начало каждого слова, чтобы «корабль» и «оскорблять» не считались */
   const BAD = new RegExp('^(' + [
@@ -39,6 +41,7 @@ window.FourNet = (() => {
   const web = () => {
     const S = G();
     if (!S.web) S.web = { sc: [R.start, R.start, R.start, R.start], card: [0, 0, 0, 0], bank: [0, 0, 0, 0], loan: [null, null, null, null], chat: [], pr: [[], [], [], []] };
+    S.web.sat = S.web.sat || [0, 0, 0, 0]; S.web.job = S.web.job || [-1, -1, -1, -1];
     return S.web;
   };
   const me = () => G().human;
@@ -50,6 +53,11 @@ window.FourNet = (() => {
 
   /* ---------- то, что сообщает сама игра ---------- */
   function killed(by) { if (by != null) lower(by, R.kill); }
+  const reward = (o, n) => { const w = web(); w.sc[o] = Math.min(R.max, w.sc[o] + n); };
+  const cardMoney = o => web().bank[o];
+  function moveCard(a, b, n) { const w = web(); w.bank[a] -= n; w.bank[b] += n; w.card[b] = 1; }
+  const sat = o => !!(G() && G().web && G().web.sat && G().web.sat[o] > 0);
+  function died(o) { const w = web(); if (w.loan[o]) { collect(o); w.loan[o] = null; } w.pr[o] = []; w.sat[o] = 0; if (G().checks) G().checks[o] = null; }   // долги вычитаются из наследства
   /* забрать долг: сначала с карты, потом монетами */
   function collect(o) {
     const w = web(), S = G(), l = w.loan[o];
@@ -62,6 +70,11 @@ window.FourNet = (() => {
     const w = web(), S = G(), l = w.loan[o];
     w.sc[o] = Math.min(R.max, w.sc[o] + R.calm);
     w.pr[o] = active(o).map(x => ({ id: x.id, left: x.left - 1 })).filter(x => x.left > 0);
+    if (w.sat[o] > 0) w.sat[o]--;
+    if (S.hn[o] % R.every === 0) {                             // порядочность влияет на жизнь
+      if (w.sc[o] >= R.great) { if (w.card[o]) w.bank[o] += R.bonus; else S.money[o] += R.bonus; if (o === me()) A.toast('⭐ Пособие за порядочность: +2'); }
+      else if (w.sc[o] < 4000) { S.mana[o] = Math.max(0, S.mana[o] - 1); if (o === me()) A.toast('⭐ Низкий приоритет: −1 мана'); }
+    }
     if (l) {
       if (l.late) { lower(o, R.stillLate); collect(o); }
       else if (--l.left <= 0) {
@@ -88,6 +101,25 @@ window.FourNet = (() => {
     if (k === 'go') return go(v);
     if (!can()) return;
     const w = web(), S = G(), o = me();
+    if (k === 'job') {
+      if (!w.card[o]) return A.toast('Зарплата приходит на карту. Оформи её в Белом Банке.');
+      if (w.job[o] === S.ply) return;
+      w.job[o] = S.ply;
+      if (+v !== task().answer) return done('❌ Неверно. Начальник недоволен.');
+      w.bank[o] += R.pay; return done('✅ Зарплата на карте: +2');
+    }
+    if (k === 'food') {
+      const f = FOOD[+v];
+      if (!w.card[o] || w.bank[o] < f.price) return A.toast('На карте не хватает денег.');
+      if (S.food[o] >= A.food) return A.toast('Король сыт.');
+      w.bank[o] -= f.price; S.food[o] = Math.min(A.food, S.food[o] + f.food); S.starve[o] = 0;
+      return done('🛸 Дрон привёз еду');
+    }
+    if (k === 'sat') {
+      if (!w.card[o] || w.bank[o] < R.satPrice) return A.toast('На карте не хватает денег.');
+      if (w.sat[o]) return A.toast('Спутник уже работает.');
+      w.bank[o] -= R.satPrice; w.sat[o] = R.satTurns; return done('🛰 Спутник включён');
+    }
     if (k === 'card') { if (!w.card[o]) { w.card[o] = 1; done('💳 Карта оформлена!'); } return; }
     if (k === 'put') { const n = Math.min(5, S.money[o]); if (!w.card[o] || !n) return A.toast('Нет монет.'); S.money[o] -= n; w.bank[o] += n; return done(); }
     if (k === 'take') { const n = w.bank[o]; if (!n) return A.toast('На карте пусто.'); w.bank[o] = 0; S.money[o] += n; return done(); }
@@ -125,16 +157,18 @@ window.FourNet = (() => {
   }
 
   /* ---------- страницы ---------- */
+  /* пример на подработке: одинаковый до конца хода, чтобы не перебирать перерисовкой */
+  const task = () => { const n = G().ply * 7 + me() * 13 + (G().id % 97), a = 6 + n % 14, b = 3 + (n * 3) % 8; return { q: a + ' × ' + b, answer: a * b, list: [a * b, a * b + b, a * b - a].sort((x, y) => (x * 7919 + n) % 101 - (y * 7919 + n) % 101) }; };
   const link = (p, t) => '<a data-w="go:' + p + '">' + t + '</a>';
   const b = (a, t, off) => '<button data-w="' + a + '"' + (off ? ' disabled' : '') + '>' + t + '</button>';
   const repHead = o => '<div class="wrep r' + (score(o) >= R.great ? 3 : score(o) >= R.good ? 2 : score(o) >= 4000 ? 1 : 0) + '"><b>' + score(o) + '</b><small>порядочность: ' + rank(score(o)) + '</small></div>';
   let prankTo = -1;
   const PAGES = {
     home: o => '<h2>🌐 Городская сеть</h2>' + repHead(o) + '<div class="wtiles">' +
-      [['bank', '🏦', 'Белый Банк'], ['chat', '💬', 'Чатик'], ['tok', '🎵', 'ТикТак'], ['joke', '🤡', 'joke.com'], ['rep', '⭐', 'Порядочность']].map(([p, ic, n]) => '<button data-w="go:' + p + '"><i>' + ic + '</i><span>' + n + '</span></button>').join('') + '</div>',
+      [['bank', '🏦', 'Белый Банк'], ['work', '💼', 'Подработка'], ['food', '🍔', 'ЕдаДрон'], ['sat', '🛰', 'Спутник'], ['chat', '💬', 'Чатик'], ['tok', '🎵', 'ТикТак'], ['joke', '🤡', 'joke.com'], ['rep', '⭐', 'Порядочность']].map(([p, ic, n]) => '<button data-w="go:' + p + '"><i>' + ic + '</i><span>' + n + '</span></button>').join('') + '</div>',
     rep: o => '<h2>⭐ Порядочность</h2>' + repHead(o) +
       '<ul><li>маты в чатике: −' + R.swear + '</li><li>убийство фигуры: −' + R.kill + '</li><li>кредит не отдан вовремя: −' + R.late + ', потом −' + R.stillLate + ' каждый ход</li><li>спокойный ход: +' + R.calm + '</li></ul>' +
-      '<p>Кредит дают только от ' + R.good + '. Большой кредит — от ' + R.great + '.</p><h3>У всех</h3>' +
+      '<p>От ' + R.great + ': пособие ' + R.bonus + ' раз в ' + R.every + ' своих ходов. Ниже 4000: низкий приоритет, −1 мана раз в ' + R.every + ' ходов.</p><p>Кредит дают только от ' + R.good + '. Большой кредит — от ' + R.great + '.</p><h3>У всех</h3>' +
       '<ul>' + [0, 1, 2, 3].filter(k => G().alive[k]).map(k => '<li>' + A.SIDE[k].name + ': <b>' + score(k) + '</b></li>').join('') + '</ul>',
     bank: o => {
       const w = web(), l = w.loan[o], mt = A.myTurn(), money = G().money[o];
@@ -146,6 +180,15 @@ window.FourNet = (() => {
       if (score(o) < R.good) return h + '<p class="wbad">❌ Кредит не одобрен: порядочность ниже ' + R.good + '.</p>';
       return h + R.loans.map((L, n) => '<div class="wjl"><i>💰</i><span><b>Взять ' + L.get + '</b><small>вернуть ' + L.back + ' за ' + R.term + ' своих ходов' + (score(o) < L.need ? ' · нужна порядочность ' + L.need : '') + '</small></span>' + b('loan:' + n, 'Взять', !mt || score(o) < L.need) + '</div>').join('');
     },
+    work: o => {
+      const w = web(), t = task();
+      return '<h2>💼 Подработка</h2><p>Один пример за свой ход. Верный ответ: ' + R.pay + ' 🪙 на карту.</p>' +
+        (!w.card[o] ? '<p>Сначала карта: ' + link('bank', 'Белый Банк') + '.</p>' : w.job[o] === G().ply ? '<p>На этом ходу смена окончена.</p>' : '<h3>' + t.q + ' = ?</h3><div class="wrow">' + t.list.map(n => b('job:' + n, n, !A.myTurn())).join('') + '</div>') + '<p>На карте: <b>' + w.bank[o] + '</b></p>';
+    },
+    food: o => '<h2>🍔 ЕдаДрон</h2><p>Дрон кормит короля прямо на поле. Ход не тратится.</p><p>Сытость: <b>' + G().food[o] + '/' + A.food + '</b> · на карте: <b>' + web().bank[o] + '</b></p>' +
+      FOOD.map((f, n) => '<div class="wjl"><i>' + f.ic + '</i><span><b>' + f.name + '</b><small>' + (f.food > 50 ? 'полная сытость' : 'сытость +' + f.food) + '</small></span>' + b('food:' + n, f.price + ' 💳', !A.myTurn() || web().bank[o] < f.price) + '</div>').join(''),
+    sat: o => '<h2>🛰 Спутник</h2><p>' + R.satTurns + ' своих хода ночь тебе не мешает и видны чужие мины.</p><p>На карте: <b>' + web().bank[o] + '</b></p>' +
+      (web().sat[o] ? '<p>Работает ещё ходов: <b>' + web().sat[o] + '</b></p>' : b('sat', 'Включить за ' + R.satPrice + ' 💳', !A.myTurn() || web().bank[o] < R.satPrice)),
     chat: () => '<h2>💬 Чатик</h2><p class="whint">Пиши всем игрокам. За маты падает порядочность.</p><div class="wlist"></div><form class="wform"><input maxlength="120" autocomplete="off" placeholder="Сообщение…"><button aria-label="Отправить">➤</button></form>',
     joke: o => {
       const w = web(), others = [0, 1, 2, 3].filter(k => k !== o && G().alive[k]);
@@ -283,5 +326,5 @@ window.FourNet = (() => {
     for (let k = 0; k < 3; k++) setTimeout(popPrank, 300 + k * 200);
   }
   function close() { shut(); stopPranks(); page = 'home'; sig = ''; }
-  return { init: api => { A = api; }, toggle, sync, close, killed, turnEnd, distracted, score, censor, R };
+  return { init: api => { A = api; }, reward, cardMoney, moveCard, sat, died, toggle, sync, close, killed, turnEnd, distracted, score, censor, R };
 })();

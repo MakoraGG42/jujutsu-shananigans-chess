@@ -8,6 +8,7 @@ window.Four = (() => {
     money: 6, mana: 6, manaMax: 10,
     hp: { P: 3, N: 5, B: 5, R: 7, Q: 10, G: 10 }, value: { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 12, G: 8 },
     coinChance: .6, coinMax: 8, coinValue: 2, crystalChance: .3, crystalMax: 5,
+    golemTurns: 10,
     mobCost: 6, mobWait: 3, mobMax: 3, eliteCost: 4, manaCry: 1,                       // мобилизация: цена, ходов до парашюта, контрактов сразу
     minerMax: 4, coinEvery: 3, crystalEvery: 5,              // шахтёр: монета раз в 3 твоих хода, кристалл раз в 5
     missileChance: .08, missileFrom: 8, missileRounds: 2,    // ракета: шанс за ход, с какого хода, через сколько кругов упадёт
@@ -76,7 +77,7 @@ window.Four = (() => {
     tempest: { ic: '🌩️', name: 'Tempest Double', price: 14, mana: 4, cd: 12, skill: true, note: 'теневая копия своей фигуры на 7 твоих ходов. Ходит как оригинал, но не дальше 5 клеток от него' },
     fist:    { ic: '🤜', name: 'Fist of Death', price: 17, mana: 4, cd: 10, skill: true, note: 'огненная молния по врагу в 2 клетках от твоей фигуры. 1 урон (отдых растёт вместе с уроном); добил — урон растёт до конца партии (после 3 нужно по два добивания на +1)' },
     culling: { ic: '🪓', name: 'Culling Blade', price: 17, mana: 3, cd: 10, skill: true, note: 'топор по врагу на 1–2 клетки по прямой или диагонали: пешке 2 урона, остальным 3. Добил — отдыха нет' },
-    chaos:   { ic: '☄️', name: 'Chaotic Offering', price: 16, mana: 5, cd: 20, skill: true, note: 'фигура чертит круг рядом, в начале твоего следующего хода там встаёт огненный голем (10 здоровья, ходит как король, берёт его только король). Сбить: сдвинуть, оглушить или убить заклинателя. Отдых начинается, когда голем погиб' },
+    chaos:   { ic: '☄️', name: 'Chaotic Offering', price: 16, mana: 5, cd: 20, skill: true, note: 'фигура чертит круг рядом, в начале твоего следующего хода там встаёт огненный голем (10 здоровья, ходит как король, берёт его только король). Сбить: сдвинуть, оглушить или убить заклинателя. Отдых начинается, когда голем погиб Голем живёт 10 твоих ходов и догорает.' },
     echo:    { ic: '🌋', name: 'Echo Slam', price: 20, mana: 5, cd: 22, skill: true, note: 'удар по земле вокруг своей фигуры (радиус 3): каждый враг в круге получает от 1 до 5 урона — чем их больше, тем сильнее' },
     activate:{ ic: '☄️', name: 'Activate Remnant', price: 0, mana: 3, cd: 4, skill: true, hidden: true, note: 'фигура летит по клонам и взрывает их: 2 урона вокруг, после каждого можно остаться. Тратит ход' }
   };
@@ -161,7 +162,7 @@ window.Four = (() => {
   /* ---------- новая партия ---------- */
   const piece = (o, t) => ({ o, t, candle: 0, boots: 0, sink: 0, hp: RULES.hp[t] || 0, frozen: 0, wet: 0, burn: 0, warm: 0 });
   function newGame(human, humans) {
-    FourNet.close();
+    FourNet.close(); FourGhost.close();
     const b = Array(N * N).fill(null), back = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
     for (let k = 0; k < 8; k++) {
       b[at(13, 3 + k)] = piece(0, back[k]); b[at(0, 3 + k)] = piece(2, back[7 - k]);
@@ -238,11 +239,12 @@ window.Four = (() => {
     S.mines = (S.mines || []).filter(m => m.o !== o);
     for (const a of S.air.filter(a => a.by === o)) land(a);
     S.contracts = S.contracts.filter(x => x.o !== o); S.miners = S.miners.filter(x => x.o !== o);
+    FourNet.died(o);
     say('☠ ' + SIDE[o].name + ' выбыли: ' + why); toast('☠ ' + SIDE[o].name + ' выбыли!');
     const left = [0, 1, 2, 3].filter(k => S.alive[k]);
     const people = S.humans.filter(k => k >= 0);
-    if (left.length === 1) S.over = people.length > 1 ? 'Победили ' + SIDE[left[0]].name.toLowerCase() + '!' : people.includes(left[0]) ? 'Победа! Остался только ты.' : 'Твой король пал.';
-    else if (!people.some(k => S.alive[k])) S.over = 'Твой король пал.';
+    if (left.length === 1) S.over = people.length > 1 ? 'Победили ' + SIDE[left[0]].name.toLowerCase() + '!' : people.includes(left[0]) ? 'Победа! Остался только ты.' : S.ghost ? 'Победили ' + SIDE[left[0]].name.toLowerCase() + '!' : 'Твой король пал.';
+    else if (!S.ghost && !people.some(k => S.alive[k])) { S.over = 'Твой король пал.'; S.canGhost = !net; }
   }
   function manaBreak(by, p) { if (by != null && by !== p.o && S.dota[by].manabreak) S.mana[p.o] = Math.max(0, S.mana[p.o] - 1); }
   function kill(i, by, why) {
@@ -319,6 +321,7 @@ window.Four = (() => {
   const emptyCells = () => CELLS.filter(i => !S.b[i] && !S.coins.includes(i) && !S.crystals.includes(i) && !S.piles.includes(i) && !S.puddles.includes(i) && !S.bees.includes(i) && !S.lamps.includes(i));
   function scatter(list, n, max) { const free = emptyCells(); while (n-- > 0 && free.length && list.length < max) list.push(free.splice(rnd(free.length), 1)[0]); }
   function lit(i) {                                           // видно ли клетку человеку ночью
+    if (!S.alive[S.human] || FourNet.sat(S.human)) return true;              // спутник и призрак видят всё
     if (S.lamps.some(l => near(l, i, 1))) return true;
     if ((S.solar || []).some(x => inField(x.i, i)) || (S.rem || []).some(x => x.i === i)) return true;      // солнечный свет и огонь видно всем
     if (S.bliz > 0) return false;                             // в метель свечи не помогают
@@ -483,7 +486,9 @@ window.Four = (() => {
     const m = S.dota[o].bomb && S.mn && S.mn[o];               // заряды мин копятся, пока их меньше трёх
     if (m && m.n < MINE.max && --m.t <= 0) { m.n++; m.t = m.n < MINE.max ? MINE.regen : 0; }
     for (const q of everyone()) {
-      if (q.clone && q.o === o && --q.left <= 0) vanish(q);
+      if (q.t === 'G' && q.o === o) { if (q.left == null) q.left = RULES.golemTurns; if (--q.left <= 0) vanish(q, 'голем догорел'); }
+      else if (q.guest && q.guest.t === 'G' && q.guest.o === o) { if (q.guest.left == null) q.guest.left = RULES.golemTurns; if (--q.guest.left <= 0) { q.guest = null; say('🌩️ ' + SIDE[o].name + ': голем догорел'); } }
+      else if (q.clone && q.o === o && --q.left <= 0) vanish(q);
       else if (q.guest && q.guest.clone && q.guest.o === o && --q.guest.left <= 0) q.guest = null;
     }
     const loot = S.stolen && S.stolen[o];                       // сидя внутри через краденый Infest, сперва надо вылезти
@@ -790,7 +795,7 @@ window.Four = (() => {
       S.chan.splice(S.chan.indexOf(x), 1); S.b[x.at].chan = 0;
       for (const q of everyone().filter(q => q.t === 'G' && q.o === o)) vanish(q, 'старый голем рассыпался');
       const spot = nearestFree(x.i, null); if (spot == null) continue;
-      S.b[spot] = Object.assign(piece(o, 'G'), { frozen: 1, stun: 1 });   // первый ход приходит в себя
+      S.b[spot] = Object.assign(piece(o, 'G'), { frozen: 1, stun: 1, left: RULES.golemTurns });   // первый ход приходит в себя; потом догорает
       (S.golem = S.golem || [0, 0, 0, 0])[o] = 1;
       S.rise = { id: S.id + ':' + S.ply + ':g' + o, k: 'golem', from: spot, p: { o, t: 'G' } };
       say('🔥 ' + SIDE[o].name + ': огненный голем явился');
@@ -1462,9 +1467,10 @@ window.Four = (() => {
       if (S.crystals.includes(i)) in_ += '<img class="fco crystal' + (S.fresh.includes(i) ? ' spawn' : '') + '" alt="" src="png/shard.png">';
       if ((S.chan || []).some(x => x.i === i)) { cls += ' chaos'; in_ += '<i class="fchaos"></i>'; }
       if (p && p.chan && !hidden(i)) cls += ' chanting';
-      if ((S.mines || []).some(m => m.i === i && m.o === S.human)) in_ += '<i class="fbomb">💣</i>';   // свои мины видно только себе
+      if ((S.mines || []).some(m => m.i === i && (m.o === S.human || FourNet.sat(S.human)))) in_ += '<i class="fbomb">💣</i>';   // свои мины видно только себе
       if (p && !hidden(i)) {
         if (p.clone && p.o === S.human) { cls += ' clone'; in_ += '<span class="cleft">' + p.left + '</span>'; }
+        if (p.t === 'G' && p.left) in_ += '<span class="cleft gol">' + p.left + '</span>';
         if (p.candle) in_ += '<span class="candle"><i></i></span>';
         if (p.boots) in_ += '<img class="boot" alt="" src="png/shop/boots.png">';
         in_ += '<img class="fpc' + (S.dropped === i ? ' chute' : '') + (p.frozen && !p.stun && !p.root ? ' ice' : '') + '" alt="" draggable="false" src="' + art(p.o, p.t) + '">';
@@ -1508,10 +1514,11 @@ window.Four = (() => {
       btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('web', '📱 Интернет<small>⭐ ' + FourNet.score(o) + '</small>', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + (window.innerWidth >= 700 ? btn('view', isPc() ? '📱 Вид как на телефоне' : '🖥 Вид для компьютера', false) : '') + '</div>' +
       '<div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>' +
       invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + (S.dive && mt ? '<div class="fdive">' + btn('fly:go', '☄️ Лететь дальше', false) + btn('fly:stop', '✋ Остаться здесь', false) + '</div>' : '') +
-      '<div class="fver">версия 30.12 · 16</div>');
+      '<div class="fver">версия 30.12 · 17</div>');
+    if (FourGhost.isGhost()) $('#fbar').innerHTML = ic(FourGhost.panel() + '<div class="fside"><div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>');
     applyView();
     renderSheet();
-    FourNet.sync();
+    FourNet.sync(); FourGhost.sync();
     if (S.over) openSheet('over');
   }
   /* вид для компьютера: сам включается на широком окне, кнопкой можно переключить вручную */
@@ -1544,7 +1551,7 @@ window.Four = (() => {
   }
   /* ночь: тьма с круглыми мягкими пятнами света и тёплое свечение поверх */
   function paintNight() {
-    const dark = $('#fdark'), glow = $('#fglow'), night = isNight();
+    const dark = $('#fdark'), glow = $('#fglow'), night = isNight() && S.alive[S.human] && !FourNet.sat(S.human);
     dark.style.display = glow.style.display = night ? '' : 'none';
     if (!night) return;
     const size = dark.clientWidth; if (!size) return;
@@ -1584,6 +1591,7 @@ window.Four = (() => {
       h = '<h3>🎭 Spell Steal</h3><p>Выбери короля. Украсть можно последнюю способность его цвета.</p>' + [0, 1, 2, 3].filter(k => k !== o && S.alive[k]).map(k => { const id = S.spells && S.spells[k], d = id && DOTA[id];
         return row('steal:' + k, '<img alt="" src="png/' + SIDE[k].sp + 'K.png">', SIDE[k].name, !d ? 'ещё ничего не колдовали' : d.ic + ' ' + d.name + (can.includes(k) ? ' · ' + d.mana + ' маны' : ' · эта способность у тебя уже есть'), d ? d.ic : '—', !mt || !can.includes(k)); }).join(''); }
     if (sheet === 'debug') h = debugHtml();
+    if (sheet === 'gmsg' || sheet === 'gcheck' || sheet === 'will') h = FourGhost.sheet(sheet);
     if (sheet === 'magic') h = '<h3>🧙 Лавка Мерлина</h3><p>Монет: ' + S.money[o] + '. Купленное появится под кнопками, колдовство тратит ход.</p>' +
       row('mana', '💠', '+5 маны', 'за кристалл', RULES.manaCry + ' 💜', !mt || S.cry[o] < RULES.manaCry || S.mana[o] >= RULES.manaMax) +
       row('elite', '🐴', 'Конь-контрактник', 'прыгнет на парашюте через ' + RULES.mobWait + ' хода', RULES.eliteCost + ' 💜', !mt || S.cry[o] < RULES.eliteCost || S.contracts.filter(x => x.o === o).length >= RULES.mobMax) +
@@ -1596,14 +1604,20 @@ window.Four = (() => {
     if (sheet === 'menu' && net) h = '<h3>На четверых</h3><button class="frow" data-a="resume"><i>▶</i><span><b>Продолжить партию</b></span></button><button class="frow" data-a="exit"><i>←</i><span><b>Выйти из сетевой игры</b></span></button>';
     else if (sheet === 'menu') h = '<h3>На четверых</h3><button class="frow" data-a="net"><i>🌐</i><span><b>Играть по сети</b></span></button><p>Выбери цвет. Остальные три стороны займут боты.</p>' + SIDE.map((s, k) => '<button class="frow" data-a="new:' + k + '"><img alt="" src="png/' + s.sp + 'K.png"><span><b>' + s.name + '</b></span></button>').join('') +
       '<p>С какого времени года начать (дальше по кругу каждые ' + RULES.seasonLen + ' ходов):</p><div class="fsn">' + ORDER.map((k, n) => '<button data-a="season:' + n + '"' + (n === startSeason ? ' class="on"' : '') + '>' + SEASONS[k].ic + '<small>' + SEASONS[k].n + '</small></button>').join('') + '</div><p class="fhelp">Проигрываешь, если тебе поставили мат или убили короля. Побеждает последний. Мобилизация: пешка прыгает на парашюте через ' + RULES.mobWait + ' хода. Шахта: пешка уходит с поля и приносит монеты и кристаллы. Мигающий квадрат 2×2 — туда летит ракета.</p>' + (S && !S.over ? '<button class="frow" data-a="resume"><i>▶</i><span><b>Продолжить партию</b></span></button>' : '') + '<button class="frow" data-a="exit"><i>←</i><span><b>В главное меню</b></span></button>';
-    if (sheet === 'over') h = '<h3>' + S.over + '</h3><button class="frow' + (net && !net.host ? ' hidden' : '') + '" data-a="again"><i>⟲</i><span><b>Новая партия</b></span></button><button class="frow" data-a="exit"><i>←</i><span><b>В главное меню</b></span></button>';
+    if (sheet === 'over') h = '<h3>' + S.over + '</h3><button class="frow' + (net && !net.host ? ' hidden' : '') + '" data-a="again"><i>⟲</i><span><b>Новая партия</b></span></button>' + (S.canGhost && !net ? '<button class="frow" data-a="ghost"><i>👻</i><span><b>Остаться призраком</b><small>смотреть, троллить и раздать наследство</small></span></button>' : '') + '<button class="frow" data-a="exit"><i>←</i><span><b>В главное меню</b></span></button>';
     if (sheet !== 'menu' && sheet !== 'over') h += '<button class="frow" data-a="close"><i>✕</i><span><b>Закрыть</b></span></button>';
-    box.firstChild.innerHTML = ic(h);
+    if (box.firstChild._h !== h) { box.firstChild._h = h; box.firstChild.innerHTML = ic(h); }   // не стираем поле ввода каждый ход бота
+    const form = box.querySelector('.gform');
+    if (form) {
+      const f = form.querySelector('input');
+      f.onkeydown = e => { if (!/^F\d/.test(e.key)) e.stopPropagation(); };
+      form.onsubmit = e => { e.preventDefault(); if (FourGhost.typed(f.value)) { sheet = null; renderSheet(); } };
+    }
   }
   function act(a) {
     const [k, v] = a.split(':');
     if (k === 'net') { sheet = null; renderSheet(); return Party.open('four'); }
-    if (k === 'exit') { FourNet.close(); if (net) return Party.leave(); clearTimeout(timer); sheet = null; if (window.pfxSet) window.pfxSet('', false, $('#fwx')); root.classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); return; }
+    if (k === 'exit') { FourNet.close(); FourGhost.close(); if (net) return Party.leave(); clearTimeout(timer); sheet = null; if (window.pfxSet) window.pfxSet('', false, $('#fwx')); root.classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); return; }
     if (k === 'new') { sheet = null; return newGame(+v); }
     if (k === 'resume') { sheet = null; if (net) return renderSheet(); render(); return next(false); }
     if (k === 'again') { if (net) { sheet = null; return Party.restart(); } sheet = 'menu'; return renderSheet(); }
@@ -1612,6 +1626,8 @@ window.Four = (() => {
     if (k === 'menu') { if (!net) clearTimeout(timer); return openSheet('menu'); }
     if (!S) return;
     const o = S.human;
+    if (k === 'ghost') { if (!S.canGhost) return; S.canGhost = false; S.ghost = true; S.over = null; sheet = null; say('👻 ' + SIDE[o].name + ' теперь призрак'); return next(true); }
+    if (k === 'gh') { const [, x, y, z] = a.split(':'); if (FourGhost.act(x, y, z)) { sheet = null; renderSheet(); } return; }
     if (k === 'view') { try { localStorage.setItem('spgView', isPc() ? 'phone' : 'pc'); } catch (e) {} return render(); }
     if (k === 'web') return FourNet.toggle();
     if (k === 'debug') { if (!debugOn()) return; dbgSide = o; dbgNote = ''; return openSheet(k); }
@@ -1701,7 +1717,8 @@ window.Four = (() => {
   }
   function init() {
     root = document.getElementById('four'); if (!root) return;
-    FourNet.init({ state: () => S, myTurn, save, render, toast, say, SIDE, isH });
+    FourNet.init({ state: () => S, myTurn, save, render, toast, say, SIDE, isH, food: RULES.food });
+    FourGhost.init({ state: () => S, myTurn, save, render, toast, say, SIDE, isH, DOTA, net: () => net, spec: () => !!(net && net.spec), writer: () => !!net && !net.spec && Math.max(1, S.humans.indexOf(S.turn) + 1) === net.p, open: openSheet, refresh: renderSheet });
     document.getElementById('btnFour').onclick = open;
     window.addEventListener('resize', () => { if (S && !root.classList.contains('hidden')) paintNight(); });
     root.addEventListener('click', e => {
@@ -1775,7 +1792,8 @@ window.Four = (() => {
       return () => { if (S && S.id === id) { S.humans[p - 1] = color; clearTimeout(timer); render(); kick(); } };
     },
     back() { sheet = 'menu'; renderSheet(); },
-    leave() { FourNet.close(); net = null; clearTimeout(timer); sheet = null; S = null; if (window.pfxSet) window.pfxSet('', false, $('#fwx')); root.classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); }
+    event(d) { FourGhost.event(d); },
+    leave() { FourGhost.close(); FourNet.close(); net = null; clearTimeout(timer); sheet = null; S = null; if (window.pfxSet) window.pfxSet('', false, $('#fwx')); root.classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); }
   });
   Pause.mode({
     live: () => !!S && !!root && !S.over && !root.classList.contains('hidden') && (!!net || sheet !== 'menu'),
