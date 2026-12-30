@@ -1809,5 +1809,17 @@
 "огненная молния по врагу в 2 клетках от твоей фигуры. 1 урон; добил — урон растёт до конца партии (после 3 нужно по два добивания на +1)":"a fiery bolt at an enemy within 2 of your piece. 1 damage; a kill raises it for the rest of the game (after 3 it takes two kills per +1)",
 "топор по врагу на 1–2 клетки по прямой или диагонали: пешке 2 урона, остальным 3. Добил — отдыха нет":"an axe on an enemy 1–2 squares away in a straight or diagonal line: 2 damage to a pawn, 3 to others. A kill means no cooldown",
 "добивание, топор снова готов":"finishing blow, the axe is ready again",
-"сила Fist of Death растёт, урон ":"Fist of Death grows stronger, damage "
+"сила Fist of Death растёт, урон ":"Fist of Death grows stronger, damage ",
+"фигура чертит круг рядом, в начале твоего следующего хода там встаёт огненный голем (10 здоровья, ходит как король, берёт его только король). Сбить: сдвинуть, оглушить или убить заклинателя":"a piece draws a circle next to it; at the start of your next turn a fire golem rises there (10 health, moves like a king, only a king can capture it). Interrupt it by moving, stunning or killing the caster",
+"удар по земле вокруг своей фигуры (радиус 3): каждый враг в круге получает от 2 до 6 урона — чем их больше, тем сильнее":"slam the ground around your piece (radius 3): every enemy in the circle takes 2 to 6 damage — the more of them, the harder",
+"Chaotic Offering сбит":"Chaotic Offering interrupted",
+"старый голем рассыпался":"the old golem crumbled",
+"огненный голем явился":"a fire golem has risen",
+"задето врагов ":"enemies hit: ",
+", урон ":", damage ",
+"Chaotic Offering: где встанет голем":"Chaotic Offering: where the golem rises",
+"фигура чертит круг рядом, в начале твоего следующего хода там встаёт огненный голем (10 здоровья, ходит как король, берёт его только король). Сбить: сдвинуть, оглушить или убить заклинателя. Отдых начинается, когда голем погиб":"a piece draws a circle next to it; at the start of your next turn a fire golem rises there (10 health, moves like a king, only a king can capture it). Interrupt it by moving, stunning or killing the caster. Cooldown starts once the golem dies",
+"удар по земле вокруг своей фигуры (радиус 3): каждый враг в круге получает от 1 до 5 урона — чем их больше, тем сильнее":"slam the ground around your piece (radius 3): every enemy in the circle takes 1 to 5 damage — the more of them, the harder",
+"голем жив":"golem alive",
+"ритуал":"ritual"
 };

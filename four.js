@@ -6,7 +6,7 @@ window.Four = (() => {
   const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout, setInterval = Pause.setInterval, requestAnimationFrame = Pause.raf, cancelAnimationFrame = Pause.caf; // пауза замораживает игру
   const RULES = {
     money: 6, mana: 6, manaMax: 10,
-    hp: { P: 3, N: 5, B: 5, R: 7, Q: 10 }, value: { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 12 },
+    hp: { P: 3, N: 5, B: 5, R: 7, Q: 10, G: 10 }, value: { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 12, G: 8 },
     coinChance: .6, coinMax: 8, coinValue: 2, crystalChance: .3, crystalMax: 5,
     mobCost: 6, mobWait: 3, mobMax: 3, eliteCost: 4, manaCry: 1,                       // мобилизация: цена, ходов до парашюта, контрактов сразу
     minerMax: 4, coinEvery: 3, crystalEvery: 5,              // шахтёр: монета раз в 3 твоих хода, кристалл раз в 5
@@ -59,9 +59,6 @@ window.Four = (() => {
     dagon:   { ic: '🪄', name: 'Дагон',      price: 12, mana: 3, cd: 5, note: '2 урона вражеской фигуре' },
     midas:   { ic: '✋', name: 'Мидас',      price: 9,  mana: 0, cd: 8, note: 'вражеская пешка превращается в 4 монеты' },
     requiem: { ic: '👻', name: 'Реквием',    price: 15, mana: 5, cd: 20, skill: true, note: 'заряди фигуру и ходи: после хода из неё по кругу летят до 20 душ на 3 клетки, каждая — 1 урон' },
-    zeus:    { ic: '⚡', name: 'Гнев Зевса', price: 18, mana: 6, cd: 10, skill: true, note: '1 урон всем вражеским фигурам на поле' },
-    ravage:  { ic: '🌊', name: 'Прилив',     price: 14, mana: 4, cd: 8, skill: true, note: 'враги в 2 клетках от твоей фигуры замирают на ход' },
-    laguna:  { ic: '🔥', name: 'Лагуна',     price: 15, mana: 4, cd: 6, skill: true, note: '5 урона одной вражеской фигуре' },
     thirst:    { ic: '🩸', name: 'Thirst',     price: 3, mana: 0, cd: 0, skill: true, passive: true, note: 'пассивно: враги с 1–2 здоровья всегда видны тебе в темноте' },
     manabreak: { ic: '💥', name: 'Mana Break', price: 3, mana: 0, cd: 0, skill: true, passive: true, note: 'пассивно: берёшь фигуру — её хозяин теряет 1 ману' },
     hook:    { ic: '🪝', name: 'Хук Пуджа',   price: 3.5, mana: 3, cd: 4, skill: true, note: 'целишься сам на 6 клеток: первая фигура на пути получает 2 урона и притягивается вплотную. Своих тянет без урона' },
@@ -79,6 +76,8 @@ window.Four = (() => {
     tempest: { ic: '🌩️', name: 'Tempest Double', price: 14, mana: 4, cd: 12, skill: true, note: 'теневая копия своей фигуры на 7 твоих ходов. Ходит как оригинал, но не дальше 5 клеток от него' },
     fist:    { ic: '🤜', name: 'Fist of Death', price: 17, mana: 4, cd: 10, skill: true, note: 'огненная молния по врагу в 2 клетках от твоей фигуры. 1 урон; добил — урон растёт до конца партии (после 3 нужно по два добивания на +1)' },
     culling: { ic: '🪓', name: 'Culling Blade', price: 17, mana: 3, cd: 10, skill: true, note: 'топор по врагу на 1–2 клетки по прямой или диагонали: пешке 2 урона, остальным 3. Добил — отдыха нет' },
+    chaos:   { ic: '☄️', name: 'Chaotic Offering', price: 16, mana: 5, cd: 20, skill: true, note: 'фигура чертит круг рядом, в начале твоего следующего хода там встаёт огненный голем (10 здоровья, ходит как король, берёт его только король). Сбить: сдвинуть, оглушить или убить заклинателя. Отдых начинается, когда голем погиб' },
+    echo:    { ic: '🌋', name: 'Echo Slam', price: 20, mana: 5, cd: 22, skill: true, note: 'удар по земле вокруг своей фигуры (радиус 3): каждый враг в круге получает от 1 до 5 урона — чем их больше, тем сильнее' },
     activate:{ ic: '☄️', name: 'Activate Remnant', price: 0, mana: 3, cd: 4, skill: true, hidden: true, note: 'фигура летит по клонам и взрывает их: 2 урона вокруг, после каждого можно остаться. Тратит ход' }
   };
   const MINE = { max: 3, regen: 4, range: 2 };
@@ -121,6 +120,7 @@ window.Four = (() => {
   function moves(b, i, attackOnly) {
     const out = freeMoves(b, i, attackOnly);
     const res = S && S.arenas && S.arenas.length && b[i].t !== 'K' ? out.filter(to => !fenced(i, to)) : out;
+    if (b[i].t !== 'K') for (let k = res.length - 1; k >= 0; k--) if (b[res[k]] && b[res[k]].t === 'G') res.splice(k, 1);   // голема берёт только король
     if (!b[i].tw) return res;                                  // копия и оригинал не расходятся дальше 5 клеток
     const j = CELLS.find(k => k !== i && b[k] && b[k].tw === b[i].tw);
     return j == null ? res : res.filter(to => apart(to, j) <= TETHER);
@@ -144,6 +144,11 @@ window.Four = (() => {
     for (const [dr, dc] of p.t === 'N' ? KNIGHT : ALL) { const y = r + dr, x = c + dc; if (free(y, x) || foe(y, x)) out.push(at(y, x)); }
     return out;
   }
+  const golems = {};                                          // голема рисуем сами: камни, огонь и глаза цвета хозяина
+  const art = (o, t) => t !== 'G' ? 'png/' + SIDE[o].sp + t + '.png' : golems[o] || (golems[o] = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M22 34C14 18 26 14 28 4c8 8 6 14 12 14 2-8 8-10 10-18 6 8 4 14 12 18 6-2 4-10 10-14 0 10 14 16 6 32z" fill="#ff7a00"/><path d="M32 30c0-8 6-10 8-18 4 6 6 8 10 2 2 8 8 6 12 2-2 8 6 10 4 16z" fill="#ffd23a"/>' +
+    '<g fill="#3a2420" stroke="' + SIDE[o].col + '" stroke-width="3" stroke-linejoin="round"><path d="M34 26l16-6 16 6 4 18-10 10H40L30 44z"/><path d="M28 52l22 4 22-4 6 18-12 14H34L22 70z"/><path d="M26 40L10 46 4 66l8 14 14-4-4-12 10-12zM74 40l16 6 6 20-8 14-14-4 4-12-10-12z"/><path d="M36 84l-6 14h16l4-12zM64 84l6 14H54l-4-12z"/></g>' +
+    '<path d="M38 36l9 4-9 3zM62 36l-9 4 9 3z" fill="#ffe94a"/><path d="M41 48l5-3 4 4 4-4 5 3M36 64l10 6 4-8 6 12 9-8M16 60l6 6M84 60l-6 6" fill="none" stroke="#ff8a1c" stroke-width="3" stroke-linecap="round"/></svg>'));
   const kingAt = (b, o) => CELLS.find(i => b[i] && b[i].o === o && b[i].t === 'K');
   const threatened = (b, sq, o) => CELLS.some(i => b[i] && b[i].o !== o && moves(b, i, true).includes(sq));
   const inCheck = (b, o) => { const k = kingAt(b, o); return k != null && threatened(b, k, o); };
@@ -165,14 +170,14 @@ window.Four = (() => {
     const four = v => [v, v, v, v];
     S = { id: Date.now(), human, humans: humans || [human], b, turn: 0, ply: 0, alive: four(true), money: four(RULES.money), cry: four(0), mana: four(RULES.mana), own: [[], [], [], []],
       contracts: [], miners: [], coins: [], crystals: [], missile: null, favor: four(10), flight: four(null), bank: [], flies: [], fresh: [],
-      start: startSeason, piles: [], puddles: [], bees: [], lamps: [], rain: 0, bliz: 0, honey: 0, food: four(RULES.food), hn: four(0), starve: four(0), inv: [{}, {}, {}, {}], cd: [{}, {}, {}, {}], letters: [[], [], [], []], spells: four(null), stolen: four(null), fod: four(1), mines: [], mn: four(null), trail: [], blast: null, souls: four(0), dota: [{}, {}, {}, {}], stock: null, fx: null, air: [], armed: null, bonds: [], arenas: [], solar: [], rem: [], dive: null, log: [], last: null, over: null };
+      start: startSeason, piles: [], puddles: [], bees: [], lamps: [], rain: 0, bliz: 0, honey: 0, food: four(RULES.food), hn: four(0), starve: four(0), inv: [{}, {}, {}, {}], cd: [{}, {}, {}, {}], letters: [[], [], [], []], spells: four(null), stolen: four(null), fod: four(1), chan: [], golem: four(0), rise: null, mines: [], mn: four(null), trail: [], blast: null, souls: four(0), dota: [{}, {}, {}, {}], stock: null, fx: null, air: [], armed: null, bonds: [], arenas: [], solar: [], rem: [], dive: null, log: [], last: null, over: null };
     restock(true);
     for (let i = 0; i < 4; i++) { spawn('coins'); }
     startOfSeason();
     sel = -1; aim = null; say('Партия началась. Первыми ходят белые.'); save(); render(); next(false);
   }
   const save = () => { if (net) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (!s || !s.b || s.over) return null; if (!s.stock) Object.assign(s, { souls: [0, 0, 0, 0], dota: [{}, {}, {}, {}], fx: null, air: [], armed: null, stock: { skills: ['requiem', 'zeus', 'ravage', 'laguna'], at: s.ply } }); return s; } catch (e) { return null; } };
+  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (!s || !s.b || s.over) return null; if (!s.stock) Object.assign(s, { souls: [0, 0, 0, 0], dota: [{}, {}, {}, {}], fx: null, air: [], armed: null, stock: { skills: ['requiem', 'hook', 'charge', 'counter'], at: s.ply } }); return s; } catch (e) { return null; } };
   const say = t => { S.log.unshift(t); S.log.length = Math.min(S.log.length, 30); };
 
   /* ---------- урон, гибель, выбывание ---------- */
@@ -520,7 +525,7 @@ window.Four = (() => {
       if (inCheck(S.b, o)) { eliminate(o, 'мат'); continue; }
       say('⏭ ' + SIDE[o].name + ' пропускают ход'); fireRequiem(o); upkeep(o);
     }
-    const landed = S.dropped != null, acted = [S.act, S.sfx, S.blast].some(f => f && !seenAct.has(f.id));
+    const landed = S.dropped != null, acted = [S.act, S.sfx, S.blast, S.rise].some(f => f && !seenAct.has(f.id));
     save(); render();
     if (!S.over && !isH(S.turn) && botsHere()) { const id = S.id; timer = setTimeout(() => { if (S && S.id === id && !root.classList.contains('hidden')) bot(); }, acted ? 2400 : landed ? 1700 : 550); }
   }
@@ -528,11 +533,11 @@ window.Four = (() => {
   /* ---------- дота: прилавок, предметы, способности ---------- */
   const dotaPool = skill => Object.keys(DOTA).filter(id => !DOTA[id].hidden && !!DOTA[id].skill === skill);
   const rotating = () => dotaPool(true).length > STOCK.skills;  // менять товар есть смысл, когда способностей больше, чем мест
-  const onSale = skill => !skill ? dotaPool(false) : rotating() ? S.stock.skills : dotaPool(true);   // предметы продаются всегда все
+  const onSale = skill => !skill ? dotaPool(false) : rotating() ? S.stock.skills.filter(id => DOTA[id]) : dotaPool(true);   // предметы продаются всегда все
   function restock(first) {
     const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const pool = mix(dotaPool(true));
-    const pinned = ['fist', 'culling', 'bomb', 'tempest'];         // в начале партии эти есть сразу
+    const pinned = ['chaos', 'echo', 'fist', 'culling'];         // в начале партии эти есть сразу
     S.stock = { skills: (first ? pinned.concat(pool.filter(id => !pinned.includes(id))) : pool).slice(0, STOCK.skills), at: S.ply };
     if (!first && rotating()) say('🛒 В дота-лавку завезли новый товар');
   }
@@ -547,7 +552,7 @@ window.Four = (() => {
     if (isStolen(o, id)) S.stolen[o] = null;
     S.money[o] -= d.price; give(o, id); return true;
   }
-  const dotaReady = (id, o) => { const d = DOTA[id]; if (id === 'infest' && S.dota[o].infest && insideOf(o)) return true; return !d.passive && !(id === 'requiem' && S.armed) && !!S.dota[o][id] && !S.cd[o][id] && S.mana[o] >= d.mana && !(id === 'bomb' && !(S.mn && S.mn[o] && S.mn[o].n)) && !(d.skill && hungry(o)) && !(id === 'requiem' && !S.souls[o]) && !(id === 'remnant' && remnants(o).length >= 3) && !(id === 'activate' && !remnants(o).length); };
+  const dotaReady = (id, o) => { const d = DOTA[id]; if (id === 'infest' && S.dota[o].infest && insideOf(o)) return true; return !d.passive && !(id === 'requiem' && S.armed) && !!S.dota[o][id] && !S.cd[o][id] && S.mana[o] >= d.mana && !(id === 'bomb' && !(S.mn && S.mn[o] && S.mn[o].n)) && !(id === 'chaos' && golemBusy(o)) && !(d.skill && hungry(o)) && !(id === 'requiem' && !S.souls[o]) && !(id === 'remnant' && remnants(o).length >= 3) && !(id === 'activate' && !remnants(o).length); };
   /* ---- фигуры в воздухе: они не на доске, а над клеткой ---- */
   const airAt = i => S.air.find(a => a.i === i);
   const enemyAir = (o, i) => { const a = airAt(i); return !!a && a.p.o !== o && a.p.t !== 'K'; };
@@ -601,15 +606,17 @@ window.Four = (() => {
     if (id === 'eul') return CELLS.filter(i => S.b[i] && !airAt(i) && !hidden(i) && mine.some(k => near(k, i, 3)));
     if (id === 'blink') return mine.filter(i => S.b[i].t !== 'K' && !S.b[i].frozen && blinkTo(i).length);
     if (id === 'flask') return mine.filter(i => S.b[i].t !== 'K' && S.b[i].hp < RULES.hp[S.b[i].t]);
-    if (id === 'dagon' || id === 'laguna') return CELLS.filter(i => (enemy(o, i) && !hidden(i)) || enemyAir(o, i));
+    if (id === 'dagon') return CELLS.filter(i => (enemy(o, i) && !hidden(i)) || enemyAir(o, i));
     if (id === 'midas') return CELLS.filter(i => enemy(o, i) && !hidden(i) && S.b[i].t === 'P');
     if (id === 'infest') return mine.filter(i => S.b[i].t !== 'K' && !S.b[i].frozen && !S.b[i].guest && hostsFor(i).length);
     if (id === 'sunder') return mine.filter(i => S.b[i].t !== 'K' && sunderWith(i).length);
     if (id === 'solar' || id === 'arena') return mine.filter(i => S.b[i].t !== 'K');
     if (id === 'remnant') return mine;
+    if (id === 'chaos') return mine.filter(i => S.b[i].t !== 'K' && S.b[i].t !== 'G' && !S.b[i].frozen && tempestSpots(i).length);
+    if (id === 'echo') return mine.filter(i => echoHits(o, i).length);
     if (id === 'fist' || id === 'culling') return CELLS.filter(i => ((enemy(o, i) && !hidden(i)) || enemyAir(o, i)) && casterFor(id, o, i) != null);
     if (id === 'bomb') return mine.filter(i => mineSpots(o, i).length);
-    if (id === 'tempest') return mine.filter(i => S.b[i].t !== 'K' && !S.b[i].clone && !S.b[i].frozen && tempestSpots(i).length);
+    if (id === 'tempest') return mine.filter(i => S.b[i].t !== 'K' && S.b[i].t !== 'G' && !S.b[i].clone && !S.b[i].frozen && tempestSpots(i).length);
     if (id === 'activate') return mine.filter(i => S.b[i].t !== 'K' && !S.b[i].frozen);
     if (id === 'frost') return CELLS.filter(i => enemy(o, i) && !hidden(i) && !S.b[i].frozen && mine.some(k => near(k, i, 3)));
     if (id === 'bind') return CELLS.filter(i => bindable(o, i) && bindWith(o, i).length);
@@ -712,6 +719,7 @@ window.Four = (() => {
       S.sfx = { id: S.id + ':' + S.ply + ':s' + o, k: 'land', from, hit: x.i, to: spot, p: { o: p.o, t: p.t } };
       jump(p, from, spot);
     }
+    summonGolems(o);
     settle();
   }
   /* ---- Infest ---- */
@@ -748,6 +756,54 @@ window.Four = (() => {
     sel = -1; targets = []; aim = null;
     if (S.over || !allLegal(o).length) return next(false);
     save(); render();
+  }
+  /* ---- Chaotic Offering: круг на земле, в начале своего хода там встаёт голем ---- */
+  const golemAlive = o => everyone().some(p => (p.t === 'G' && p.o === o) || (p.guest && p.guest.t === 'G' && p.guest.o === o));
+  const golemBusy = o => (S.chan || []).some(x => x.o === o) || golemAlive(o);
+  function golemCheck() {                                     // голем погиб — только теперь пошёл отдых
+    for (let o = 0; o < 4; o++) if (S.golem && S.golem[o] && !golemAlive(o)) {
+      S.golem[o] = 0;
+      if (S.alive[o] && S.dota[o].chaos) S.cd[o].chaos = DOTA.chaos.cd + (S.turn === o ? 1 : 0);
+    }
+  }
+  function doChaos(o, i, to) {
+    const key = S.ply * 4 + o + 1; S.b[i].chan = key;
+    (S.chan = S.chan || []).push({ o, id: key, at: i, i: to });
+    S.act = { id: S.id + ':' + S.ply, k: 'chaos', from: i, hit: to };
+  }
+  function chanCheck() {                                      // сдвинули, оглушили или убили — ритуал сорван
+    for (const x of (S.chan || []).slice()) {
+      const p = S.b[x.at];
+      if (p && p.chan === x.id && !(p.frozen > 0) && S.alive[x.o]) continue;
+      S.chan.splice(S.chan.indexOf(x), 1);
+      for (const q of everyone()) if (q.chan === x.id) q.chan = 0;
+      if (!S.alive[x.o]) continue;
+      if (S.dota[x.o].chaos) S.cd[x.o].chaos = S.turn === x.o ? 5 : 4;
+      say('☄️ ' + SIDE[x.o].name + ': Chaotic Offering сбит');
+    }
+  }
+  function summonGolems(o) {
+    chanCheck();
+    for (const x of (S.chan || []).filter(x => x.o === o)) {
+      S.chan.splice(S.chan.indexOf(x), 1); S.b[x.at].chan = 0;
+      for (const q of everyone().filter(q => q.t === 'G' && q.o === o)) vanish(q, 'старый голем рассыпался');
+      const spot = nearestFree(x.i, null); if (spot == null) continue;
+      S.b[spot] = Object.assign(piece(o, 'G'), { frozen: 1, stun: 1 });   // первый ход приходит в себя
+      (S.golem = S.golem || [0, 0, 0, 0])[o] = 1;
+      S.rise = { id: S.id + ':' + S.ply + ':g' + o, k: 'golem', from: spot, p: { o, t: 'G' } };
+      say('🔥 ' + SIDE[o].name + ': огненный голем явился');
+      collect(spot, o);
+    }
+  }
+  /* ---- Echo Slam ---- */
+  const ECHO = 3.2;
+  const echoHits = (o, i) => CELLS.filter(k => apart(i, k) <= ECHO && (enemy(o, k) || enemyAir(o, k)));
+  const echoPower = n => Math.min(5, 1 + Math.floor(n / 2));   // 1 враг — 1, 2–3 — 2, 4–5 — 3, 6–7 — 4, 8+ — 5
+  function doEcho(o, i) {
+    const hits = echoHits(o, i), n = echoPower(hits.length);
+    S.act = { id: S.id + ':' + S.ply, k: 'echo', from: i, hits, n };
+    say('🌋 ' + SIDE[o].name + ': задето врагов ' + hits.length + ', урон ' + n);
+    for (const k of hits) strike(k, n, o);
   }
   /* ---- Fist of Death и Culling Blade ---- */
   const reaches = (id, from, to) => {                          // топор бьёт только по восьми прямым, «ход коня» мимо
@@ -797,15 +853,17 @@ window.Four = (() => {
   /* ---- Tempest Double ---- */
   const twinOf = p => p.tw && everyone().find(q => q !== p && q.tw === p.tw);
   const strays = (p, to) => { const q = twinOf(p), w = q && whereIs(q); return !!w && apart(to, w.i) > TETHER; };
-  function vanish(q) {                                        // копия рассеивается без награды и банка
+  function vanish(q, why) {                                        // копия рассеивается без награды и банка
     const w = whereIs(q); if (!w) return;
     if (w.a) S.air.splice(S.air.indexOf(w.a), 1); else { S.b[w.i] = null; release(q, w.i); }
     if (S.armed && S.armed.i === w.i) disarm(S.armed.o);
-    unbond(q, null); boom(w.i, '⚡'); say('🌩️ ' + SIDE[q.o].name + ': копия рассеялась');
+    unbond(q, null); boom(w.i, '⚡'); say('🌩️ ' + SIDE[q.o].name + ': ' + (why || 'копия рассеялась'));
   }
   function settle() {                                         // после любого действия: разорванная связь и мины
     for (const q of everyone().filter(q => q.clone)) { const w = whereIs(q), t = twinOf(q), v = t && whereIs(t); if (w && v && apart(w.i, v.i) > TETHER) vanish(q); }
     tripMines();
+    chanCheck();
+    golemCheck();
   }
   const tempestSpots = i => CELLS.filter(k => near(i, k, 1) && !S.b[k] && !airAt(k));
   function doTempest(o, i, to) {
@@ -822,7 +880,7 @@ window.Four = (() => {
   /* у кого есть что украсть: живой чужой король, чья последняя способность тебе ещё не принадлежит */
   const stealFrom = o => [0, 1, 2, 3].filter(k => {
     const id = k !== o && S.alive[k] && S.spells && S.spells[k];
-    return !!id && (!S.dota[o][id] || isStolen(o, id)) && !(isStolen(o, 'infest') && insideOf(o));
+    return !!DOTA[id] && (!S.dota[o][id] || isStolen(o, id)) && !(isStolen(o, 'infest') && insideOf(o));
   });
   function dropStolen(o) {                                     // украденное пропало, остаток отдыха переходит на Spell Steal
     const s = S.stolen && S.stolen[o]; if (!s) return;
@@ -874,7 +932,7 @@ window.Four = (() => {
     S.mana[o] -= d.mana;
     if (d.skill && id !== 'requiem' && id !== 'spellsteal') remember(o, id);
     if (id === 'requiem') { S.armed = { o, i }; if (o === S.human) toast('👻 Реквием заряжен. Теперь сделай ход.'); sel = -1; targets = []; save(); return render(); }
-    if (d.cd && id !== 'infest' && id !== 'bomb') S.cd[o][id] = id === 'remnant' ? 1 : d.cd + 1;   // клон Эмбера: по одному за ход
+    if (d.cd && id !== 'infest' && id !== 'bomb' && id !== 'chaos') S.cd[o][id] = id === 'remnant' ? 1 : d.cd + 1;   // клон Эмбера: по одному за ход
     if (d.qty) S.dota[o][id]--;
     say(d.ic + ' ' + SIDE[o].name + ': ' + d.name);
     if (id === 'blink') { boom(i, '✨'); return doMove(i, to); }
@@ -886,6 +944,8 @@ window.Four = (() => {
     else if (id === 'sunder') doSunder(o, i, to);
     else if (id === 'bomb') doMine(o, to);
     else if (id === 'tempest') doTempest(o, i, to);
+    else if (id === 'chaos') doChaos(o, i, to);
+    else if (id === 'echo') doEcho(o, i);
     else if (id === 'spellsteal') doSteal(o, i);                       // здесь i — цвет короля
     else if (id === 'solar') { const key = S.ply * 4 + o + 1; S.b[i].solar = key; (S.solar = S.solar || []).push({ o, id: key, i: to }); S.act = { id: S.id + ':' + S.ply, k: 'sun', from: i, hit: to }; }
     else if (id === 'arena') { (S.arenas = S.arenas || []).push({ o, i: to, left: 5 }); S.act = { id: S.id + ':' + S.ply, k: 'arena', from: i, hit: to }; }
@@ -894,7 +954,7 @@ window.Four = (() => {
     else boom(i, d.ic);
     let by = o;
     const from = id === 'fist' || id === 'culling' ? casterFor(id, o, i) : null;
-    if (id === 'eul' || id === 'dagon' || id === 'laguna' || id === 'midas' || id === 'frost' || id === 'fist' || id === 'culling') { const g = guard(o, i); by = g.by; if (g.i < 0 || (by !== o && ((id === 'midas' && S.b[g.i].t !== 'P')))) i = -1; else i = g.i; }
+    if (id === 'eul' || id === 'dagon' || id === 'midas' || id === 'frost' || id === 'fist' || id === 'culling') { const g = guard(o, i); by = g.by; if (g.i < 0 || (by !== o && ((id === 'midas' && S.b[g.i].t !== 'P')))) i = -1; else i = g.i; }
     if (i < 0) {}
     else if (id === 'eul') { const p = S.b[i]; if (S.armed && S.armed.i === i) disarm(S.armed.o); p.burn = 0; p.sink = 0; S.air.push({ p, i, by: o, left: STOCK.air }); S.b[i] = null; }
     else if (id === 'frost') { const p = S.b[i]; p.frozen = 2; p.root = 1; p.stun = 0; S.act = { id: S.id + ':' + S.ply, k: 'frost', from: i }; }
@@ -902,9 +962,6 @@ window.Four = (() => {
     else if (id === 'fist' || id === 'culling') doFinisher(o, id, i, by, from);
     else if (id === 'dagon') strike(i, 2, by);
     else if (id === 'midas') { kill(i, by); S.money[by] += 4; }
-    else if (id === 'laguna') strike(i, 5, by);
-    else if (id === 'zeus') { for (const k of CELLS) if (enemy(o, k) || enemyAir(o, k)) { boom(k, '⚡'); strike(k, 1, o); } }
-    else if (id === 'ravage') { for (const k of CELLS) if (near(i, k, 2) && enemy(o, k)) { boom(k, '🌊'); S.b[k].frozen = 1; } }
     if (d.skill && id !== 'remnant' && id !== 'bomb') return endTurn();   // клон и мина не тратят ход
     sel = -1; targets = [];
     settle();
@@ -998,12 +1055,12 @@ window.Four = (() => {
   const seenAct = new Set(); let actUntil = 0;
   const veil = new Set();
   function playAct() {
-    const f = [S.act, S.sfx, S.blast].find(x => x && !seenAct.has(x.id)); if (!f) return; seenAct.add(f.id); setTimeout(playAct, 0);
+    const f = [S.act, S.sfx, S.blast, S.rise].find(x => x && !seenAct.has(x.id)); if (!f) return; seenAct.add(f.id); setTimeout(playAct, 0);
     const board = $('#fboard'), q = board.getBoundingClientRect(), u = q.width / N; if (!u) return;
     const toView = (r, c) => { for (let k = 0; k < S.human; k++) [r, c] = [N - 1 - c, r]; return [q.left + (c + .5) * u, q.top + (r + .5) * u]; };
     const xy = i => toView(...rc(i)), mv = (p, k) => 'translate(' + p[0] + 'px,' + p[1] + 'px) translate(-50%,-50%) ' + (k || '');
     const mk = (cls, inner, size) => { const e = document.createElement('div'); e.className = 'act ' + cls; if (size) e.style.width = e.style.height = size + 'px'; if (inner) e.innerHTML = inner; document.body.appendChild(e); return e; };
-    const fig = p => mk('afig', '<img alt="" src="png/' + SIDE[p.o].sp + p.t + '.png">', u);
+    const fig = p => mk('afig', '<img alt="" src="' + art(p.o, p.t) + '">', u);
     const hide = i => { veil.add(i); const el = board.querySelector('.fc[data-i="' + i + '"]'); if (el) el.classList.add('acthide'); return () => { veil.delete(i); const n = board.querySelector('.fc[data-i="' + i + '"]'); if (n) n.classList.remove('acthide'); }; };
     actUntil = Date.now() + 2300;
     const go = (e, frames, opt) => e.animate(frames, Object.assign({ fill: 'forwards' }, opt));
@@ -1057,6 +1114,41 @@ window.Four = (() => {
       for (let j = 0; j < 8 * big; j++) { const d = mk('asplat', '', u * (.3 + Math.random() * .6)), p = [b[0] + (Math.random() - .5) * u * 3 * big, b[1] + (Math.random() - .5) * u * 3 * big]; go(d, [{ transform: mv(p, 'scale(.1)'), opacity: 0 }, { transform: mv(p, 'scale(1.1)'), opacity: .95, offset: .1 }, { transform: mv(p, 'scale(1)'), opacity: .8, offset: .75 }, { transform: mv([p[0], p[1] + u * .3], 'scale(1,1.3)'), opacity: 0 }], { duration: 1500, delay: hit + j * 15, fill: 'both' }); setTimeout(() => d.remove(), 2400); }
       bang(b, '-' + f.n, hit + 80); if (f.dead) bang(b, '☠️', hit + 500);
       board.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(3px,10px)' }, { transform: 'translate(-7px,-5px)' }, { transform: 'translate(5px,3px)' }, { transform: 'translate(0,0)' }], { duration: 380, delay: hit });
+      return;
+    }
+    if (f.k === 'echo') {                                      // удар о землю, волна, потом жёлтые сферы со следом
+      const slam = 340, d7 = u * 7.4;
+      const me = mk('aquake2', '', u * 1.4); go(me, [{ transform: mv([a[0], a[1] - u * 2], 'scale(1.6)'), opacity: 0 }, { opacity: 1, offset: .5 }, { transform: mv(a, 'scale(.8)'), opacity: 1 }], { duration: slam, easing: 'ease-in', fill: 'both' }); setTimeout(() => me.remove(), slam);
+      const area = mk('aarea', '', d7); go(area, [{ transform: mv(a, 'scale(.05)'), opacity: 0 }, { opacity: 1, offset: .08 }, { transform: mv(a, 'scale(1)'), opacity: 1, offset: .3 }, { transform: mv(a, 'scale(1)'), opacity: .8, offset: .75 }, { transform: mv(a, 'scale(1.04)'), opacity: 0 }], { duration: 1700, delay: slam, fill: 'both', easing: 'ease-out' }); setTimeout(() => area.remove(), 2500);
+      for (let j = 0; j < 3; j++) { const r = mk('awave', '', d7 * 1.08); go(r, [{ transform: mv(a, 'scale(.05)'), opacity: 1 }, { transform: mv(a, 'scale(1)'), opacity: 0 }], { duration: 650, delay: slam + j * 130, fill: 'both', easing: 'ease-out' }); setTimeout(() => r.remove(), 1900); }
+      let cr = ''; for (let j = 0; j < 14; j++) { let an = j * Math.PI / 7 + Math.random() * .3, x = 50, y = 50, pts = '50,50'; for (let k = 1; k <= 4; k++) { an += (Math.random() - .5) * .7; x += Math.cos(an) * 12; y += Math.sin(an) * 12; pts += ' ' + x.toFixed(1) + ',' + y.toFixed(1); } cr += '<polyline points="' + pts + '" fill="none" stroke="#3a2200" stroke-width="1.8"/><polyline points="' + pts + '" fill="none" stroke="#ffd21a" stroke-width=".7"/>'; }
+      const crack = mk('acrack', '<svg viewBox="0 0 100 100" width="100%" height="100%">' + cr + '</svg>', d7); go(crack, [{ transform: mv(a, 'scale(.1)'), opacity: 0 }, { transform: mv(a, 'scale(1)'), opacity: 1, offset: .15 }, { opacity: 1, offset: .7 }, { transform: mv(a, 'scale(1)'), opacity: 0 }], { duration: 1900, delay: slam, fill: 'both' }); setTimeout(() => crack.remove(), 2600);
+      for (let j = 0; j < 44; j++) { const e = mk('arock', '', u * (.1 + Math.random() * .2)), an = Math.random() * 7, far = u * (.6 + Math.random() * 3), to_ = [a[0] + Math.cos(an) * far, a[1] + Math.sin(an) * far]; go(e, [{ transform: mv(a), opacity: 1 }, { transform: mv([(a[0] + to_[0]) / 2, (a[1] + to_[1]) / 2 - u * (1 + Math.random())], 'rotate(200deg)'), opacity: 1, offset: .5 }, { transform: mv(to_, 'rotate(420deg)'), opacity: 0 }], { duration: 600 + Math.random() * 400, delay: slam, fill: 'both' }); setTimeout(() => e.remove(), 1900); }
+      board.animate([0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ transform: k % 7 ? 'translate(' + (Math.random() - .5) * 24 + 'px,' + (Math.random() - .5) * 24 + 'px)' : 'translate(0,0)' })), { duration: 520, delay: slam });
+      bang(a, '💥', slam);
+      f.hits.forEach((c, n) => {
+        const b = xy(c), mx = (a[0] + b[0]) / 2 + (n % 2 ? 1 : -1) * u * .8, my = (a[1] + b[1]) / 2 - u * 1.3, start = slam + 420 + n * 70;
+        for (let j = 0; j < 7; j++) { const e = mk('aorb', '', u * (.75 - j * .085)), fr = []; for (let k = 0; k <= 8; k++) { const t = k / 8, q = 1 - t; fr.push({ transform: mv([q * q * a[0] + 2 * q * t * mx + t * t * b[0], q * q * a[1] + 2 * q * t * my + t * t * b[1]]), opacity: k === 8 ? 0 : 1 - j * .12 }); } go(e, fr, { duration: 520, delay: start + j * 34, fill: 'both', easing: 'ease-in' }); setTimeout(() => e.remove(), start + 900); }
+        const hitR = mk('awave', '', u * 2.2); go(hitR, [{ transform: mv(b, 'scale(.1)'), opacity: 1 }, { transform: mv(b, 'scale(1)'), opacity: 0 }], { duration: 420, delay: start + 500, fill: 'both' }); setTimeout(() => hitR.remove(), start + 1100);
+        bang(b, '-' + f.n, start + 500);
+      });
+      actUntil = Date.now() + 2600;
+      return;
+    }
+    if (f.k === 'chaos') {                                     // ритуал начат: искры стягиваются в круг
+      const b = xy(f.hit);
+      for (let j = 0; j < 22; j++) { const e = mk('adrop', '', u * (.1 + Math.random() * .16)), an = j * .57, p = [b[0] + Math.cos(an) * u * 2, b[1] + Math.sin(an) * u * 2]; go(e, [{ transform: mv(p), opacity: 0 }, { opacity: 1, offset: .3 }, { transform: mv(b, 'scale(.3)'), opacity: 0 }], { duration: 700, delay: j * 40, fill: 'both', easing: 'ease-in' }); setTimeout(() => e.remove(), 1800); }
+      return;
+    }
+    if (f.k === 'golem') {                                     // адский коллапс и голем
+      const hit = 650, show = hide(f.from), me = fig(f.p);
+      const met = mk('afire', '', u * 2); go(met, [{ transform: mv([a[0] + u * 3, a[1] - u * 7], 'scale(.5)'), opacity: 1 }, { transform: mv(a, 'scale(1.3)'), opacity: 1 }], { duration: hit, fill: 'both', easing: 'ease-in' }); setTimeout(() => met.remove(), hit);
+      for (let j = 0; j < 26; j++) { const e = mk('adrop', '', u * (.12 + Math.random() * .22)), an = Math.random() * 7, p = [a[0] + Math.cos(an) * u * 3, a[1] + Math.sin(an) * u * 3]; go(e, [{ transform: mv(p), opacity: 0 }, { opacity: 1, offset: .3 }, { transform: mv(a, 'scale(.4)'), opacity: 0 }], { duration: hit, delay: Math.random() * 120, fill: 'both', easing: 'ease-in' }); setTimeout(() => e.remove(), hit + 300); }
+      for (const [sz, d] of [[3, hit], [6, hit + 110]]) { const r = mk('afire', '', u * sz); go(r, [{ transform: mv(a, 'scale(.1)'), opacity: 1 }, { transform: mv(a, 'scale(1)'), opacity: 0 }], { duration: 800, delay: d, fill: 'both', easing: 'ease-out' }); setTimeout(() => r.remove(), 2200); }
+      for (let j = 0; j < 30; j++) { const e = mk('arock', '', u * (.1 + Math.random() * .24)), an = Math.random() * 7, far = u * (.8 + Math.random() * 2), to_ = [a[0] + Math.cos(an) * far, a[1] + Math.sin(an) * far]; go(e, [{ transform: mv(a), opacity: 1 }, { transform: mv(to_, 'rotate(500deg)'), opacity: 0 }], { duration: 700, delay: hit, fill: 'both', easing: 'ease-out' }); setTimeout(() => e.remove(), 1800); }
+      go(me, [{ transform: mv(a, 'scale(.1)'), opacity: 0 }, { transform: mv(a, 'scale(.1)'), opacity: 0, offset: .45 }, { transform: mv(a, 'scale(2)'), opacity: 1, offset: .75 }, { transform: mv(a, 'scale(1)'), opacity: 1 }], { duration: 1600 });
+      board.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-9px,7px)' }, { transform: 'translate(8px,-6px)' }, { transform: 'translate(-4px,3px)' }, { transform: 'translate(0,0)' }], { duration: 450, delay: hit });
+      setTimeout(() => { me.remove(); show(); }, 1620);
       return;
     }
     if (f.k === 'mine') {
@@ -1179,6 +1271,8 @@ window.Four = (() => {
     for (const id of onSale(true).concat('eul')) if (S.money[o] >= DOTA[id].price + 3 && buyDota(id, o)) say('🛒 ' + SIDE[o].name + ' купили: ' + DOTA[id].name);
     const foes = CELLS.filter(i => enemy(o, i)), val = i => RULES.value[S.b[i].t];
     if (dotaReady('eul', o) && Math.random() < .5) { const t = dotaTargets('eul', o).filter(i => enemy(o, i) && val(i) >= 5); if (t.length) useDota('eul', o, pick(t)); }
+    if (dotaReady('echo', o)) { const t = dotaTargets('echo', o).sort((a, b) => echoHits(o, b).length - echoHits(o, a).length)[0]; if (t != null && echoHits(o, t).length >= 2) { useDota('echo', o, t); return true; } }
+    if (dotaReady('chaos', o) && Math.random() < .5) { const t = dotaTargets('chaos', o).filter(i => !threatened(S.b, i, o)); if (t.length) { const i = pick(t); useDota('chaos', o, i, pick(tempestSpots(i))); return true; } }
     for (const id of ['culling', 'fist']) if (dotaReady(id, o)) {
       const hpAt = i => (S.b[i] || airAt(i).p).hp, dmg = i => id === 'fist' ? fistPower(o) : (S.b[i] || airAt(i).p).t === 'P' ? 2 : 3;
       const t = dotaTargets(id, o), sure = t.filter(i => hpAt(i) <= dmg(i)), go = sure.length ? sure : Math.random() < .3 ? t : [];
@@ -1208,9 +1302,6 @@ window.Four = (() => {
     if (dotaReady('arena', o) && Math.random() < .2) for (const i of dotaTargets('arena', o)) { const spots = CELLS.filter(c => near(i, c, 1) && c !== i && CELLS.some(k => enemy(o, k) && S.b[k].t === 'Q' && inField(c, k))); if (spots.length) { useDota('arena', o, i, pick(spots)); return true; } }
     if (dotaReady('bind', o) && Math.random() < .4) { const t = dotaTargets('bind', o).filter(i => val(i) >= 3); if (t.length) { const i = pick(t); useDota('bind', o, i, pick(bindWith(o, i))); return true; } }
     if (dotaReady('frost', o) && Math.random() < .3) { const t = dotaTargets('frost', o).filter(i => val(i) >= 5); if (t.length) { useDota('frost', o, pick(t)); return true; } }
-    if (dotaReady('zeus', o) && foes.length >= 6) { const m = dotaTargets('zeus', o); if (m.length) { useDota('zeus', o, pick(m)); return true; } }
-    if (dotaReady('laguna', o)) { const t = foes.filter(i => S.b[i].hp <= 5 && val(i) >= 3); if (t.length) { useDota('laguna', o, t.sort((a, b) => val(b) - val(a))[0]); return true; } }
-    if (dotaReady('ravage', o)) { const m = dotaTargets('ravage', o).find(i => foes.filter(k => near(i, k, 2)).length >= 3); if (m != null) { useDota('ravage', o, m); return true; } }
     return false;
   }
 
@@ -1247,6 +1338,7 @@ window.Four = (() => {
       const p = b[from], cap = b[to], nb = b.slice(); nb[to] = p; nb[from] = null;
       let v = Math.random() * .9;
       if (cap) v += RULES.value[cap.t] * 10;
+      if (p.chan) v -= 6;                                        // не бросать ритуал
       if (threatened(nb, to, o)) v -= RULES.value[p.t] * 8;
       if (p.t !== 'K' && threatened(b, from, o)) v += RULES.value[p.t] * 6;
       if (S.bees.includes(to)) v -= 4; if (S.puddles.includes(to) && !p.boots && canDrown(p)) v -= RULES.value[p.t] * 8;
@@ -1364,24 +1456,26 @@ window.Four = (() => {
       if (S.bees.includes(i)) in_ += '<span class="bee">🐝</span>';
       if (S.coins.includes(i)) in_ += '<img class="fco coin' + (S.fresh.includes(i) ? ' spawn' : '') + '" alt="" src="png/money.png">';
       if (S.crystals.includes(i)) in_ += '<img class="fco crystal' + (S.fresh.includes(i) ? ' spawn' : '') + '" alt="" src="png/shard.png">';
+      if ((S.chan || []).some(x => x.i === i)) { cls += ' chaos'; in_ += '<i class="fchaos"></i>'; }
+      if (p && p.chan && !hidden(i)) cls += ' chanting';
       if ((S.mines || []).some(m => m.i === i && m.o === S.human)) in_ += '<i class="fbomb">💣</i>';   // свои мины видно только себе
       if (p && !hidden(i)) {
         if (p.clone && p.o === S.human) { cls += ' clone'; in_ += '<span class="cleft">' + p.left + '</span>'; }
         if (p.candle) in_ += '<span class="candle"><i></i></span>';
         if (p.boots) in_ += '<img class="boot" alt="" src="png/shop/boots.png">';
-        in_ += '<img class="fpc' + (S.dropped === i ? ' chute' : '') + (p.frozen && !p.stun && !p.root ? ' ice' : '') + '" alt="" draggable="false" src="png/' + SIDE[p.o].sp + p.t + '.png">';
+        in_ += '<img class="fpc' + (S.dropped === i ? ' chute' : '') + (p.frozen && !p.stun && !p.root ? ' ice' : '') + '" alt="" draggable="false" src="' + art(p.o, p.t) + '">';
         if (p.t !== 'K' && p.hp < RULES.hp[p.t]) in_ += '<u><i style="width:' + p.hp / RULES.hp[p.t] * 100 + '%"></i></u>';
         if (p.shield > 0) cls += ' shield';
         if (veil.has(i)) cls += ' acthide';
         if (p.root && p.frozen) in_ += '<i class="frost"></i>';
         if (p.bond) in_ += '<i class="bground"></i>';
-        if (p.guest) { cls += ' infested'; in_ += '<span class="guest" style="--c:' + SIDE[p.guest.o].col + '">' + (p.guest.o === S.human ? '<img alt="" src="png/' + SIDE[p.guest.o].sp + p.guest.t + '.png">' : '🩸') + '</span>'; }
+        if (p.guest) { cls += ' infested'; in_ += '<span class="guest" style="--c:' + SIDE[p.guest.o].col + '">' + (p.guest.o === S.human ? '<img alt="" src="' + art(p.guest.o, p.guest.t) + '">' : '🩸') + '</span>'; }
         if (p.stun && p.frozen) in_ += '<span class="stars"><i>⭐</i><i>⭐</i><i>⭐</i></span>';
         const st = (p.frozen && !p.stun && !p.root ? '🧊' : '') + (p.wet ? '💧' : '') + (p.burn ? '🔥' : ''); if (st) in_ += '<em>' + st + '</em>';
       }
       const up = airAt(i);
       if (night && (thirsty(p) || (up && thirsty(up.p)))) cls += ' thirst';
-      if (up && (up.p.o === S.human || !night || lit(i) || thirsty(up.p))) in_ += '<img class="fair" alt="" draggable="false" src="png/' + SIDE[up.p.o].sp + up.p.t + '.png"><span class="torn">🌪️<b>' + up.left + '</b></span>' + (up.p.hp < RULES.hp[up.p.t] ? '<u class="hi"><i style="width:' + up.p.hp / RULES.hp[up.p.t] * 100 + '%"></i></u>' : '');
+      if (up && (up.p.o === S.human || !night || lit(i) || thirsty(up.p))) in_ += '<img class="fair" alt="" draggable="false" src="' + art(up.p.o, up.p.t) + '"><span class="torn">🌪️<b>' + up.left + '</b></span>' + (up.p.hp < RULES.hp[up.p.t] ? '<u class="hi"><i style="width:' + up.p.hp / RULES.hp[up.p.t] * 100 + '%"></i></u>' : '');
       if (S.armed && S.armed.i === i && !hidden(i)) cls += ' armed';
       if (S.dropped === i) in_ += '<b class="para">🪂</b>';
       if (danger.includes(i)) in_ += '<s>' + Math.ceil(S.missile.left / Math.max(1, S.alive.filter(Boolean).length)) + '</s>';
@@ -1400,7 +1494,7 @@ window.Four = (() => {
     $('#fseason').textContent = SEASONS[sn].ic + ' ' + SEASONS[sn].n + ' · ' + (night ? '🌙 ночь' : '☀️ день') + ' (ещё ' + left + ') · смена через ' + (RULES.seasonLen - S.ply % RULES.seasonLen);
     if (S.banner) { toast(S.banner); S.banner = null; }
     $('#falarm').classList.toggle('hidden', !S.missile);
-    $('#fstatus').textContent = S.over ? S.over : S.dive && mt ? 'Бум! Лететь дальше или остаться?' : mt ? (aim ? (aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && !['dt:laguna', 'dt:fist', 'dt:culling', 'dt:frost'].includes(aim) ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('so:') ? 'Solar Guardian: куда прыгнуть' : aim.startsWith('ar:') ? 'Арена: выбери соседнюю клетку' : aim.startsWith('rm:') ? 'Remnant: где поставить клона' : aim.startsWith('in:') ? 'Infest: в кого залезть' : aim.startsWith('su:') ? 'Sunder: с кем обменяться' : aim.startsWith('mi:') ? 'Мина: куда поставить' : aim.startsWith('tp:') ? 'Tempest: где появится копия' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
+    $('#fstatus').textContent = S.over ? S.over : S.dive && mt ? 'Бум! Лететь дальше или остаться?' : mt ? (aim ? (aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && !['dt:fist', 'dt:culling', 'dt:frost'].includes(aim) ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('so:') ? 'Solar Guardian: куда прыгнуть' : aim.startsWith('ar:') ? 'Арена: выбери соседнюю клетку' : aim.startsWith('rm:') ? 'Remnant: где поставить клона' : aim.startsWith('in:') ? 'Infest: в кого залезть' : aim.startsWith('su:') ? 'Sunder: с кем обменяться' : aim.startsWith('mi:') ? 'Мина: куда поставить' : aim.startsWith('tp:') ? 'Tempest: где появится копия' : aim.startsWith('cx:') ? 'Chaotic Offering: где встанет голем' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
     const myC = S.contracts.filter(x => x.o === o), myM = S.miners.filter(x => x.o === o).length;
     const btn = (a, label, off, on) => '<button data-a="' + a + '"' + (off ? ' disabled' : '') + (on ? ' class="on"' : '') + '>' + label + '</button>';
     $('#fbar').innerHTML = ic('<div class="fres">🪙 ' + S.money[o] + ' · 💜 ' + S.cry[o] + ' · 💠 ' + S.mana[o] + '/' + RULES.manaMax + (myC.length ? ' · 🪂 через ' + myC.map(x => x.left).join(', ') : '') + '</div>' +
@@ -1410,7 +1504,7 @@ window.Four = (() => {
       btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + (window.innerWidth >= 700 ? btn('view', isPc() ? '📱 Вид как на телефоне' : '🖥 Вид для компьютера', false) : '') + '</div>' +
       '<div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>' +
       invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + (S.dive && mt ? '<div class="fdive">' + btn('fly:go', '☄️ Лететь дальше', false) + btn('fly:stop', '✋ Остаться здесь', false) + '</div>' : '') +
-      '<div class="fver">версия 30.12 · 12</div>');
+      '<div class="fver">версия 30.12 · 15</div>');
     applyView();
     renderSheet();
     if (S.over) openSheet('over');
@@ -1435,7 +1529,7 @@ window.Four = (() => {
         const html = btn('dt:' + id, '<span>' + d.ic + '</span><b>' + d.name + '</b><small>×' + m.n + (m.t ? ' ⏳' + m.t : ' · ' + d.mana + '💠') + '</small>', !mt || !dotaReady(id, o), aim === 'dt:' + id || (aim || '').startsWith('mi:'));
         return isStolen(o, id) ? html.replace('<button', '<button data-s="1"').replace('<span>', '<em class="fstl">ходов: ' + S.stolen[o].left + '</em><span>') : html; }
       const power = id === 'fist' ? '⚔' + fistPower(o) + ' · ' : '';
-      const html = btn('dt:' + id, '<span>' + (inside ? '🩸' : d.ic) + '</span><b>' + (inside ? 'Вылезти' : d.name) + '</b><small>' + (inside ? 'выйти' : S.cd[o][id] ? '⏳' + S.cd[o][id] : power + d.mana + '💠') + '</small>', !mt || (!dotaReady(id, o) && !on), aim === 'dt:' + id || on || inside);
+      const html = btn('dt:' + id, '<span>' + (inside ? '🩸' : d.ic) + '</span><b>' + (inside ? 'Вылезти' : d.name) + '</b><small>' + (inside ? 'выйти' : S.cd[o][id] ? '⏳' + S.cd[o][id] : id === 'chaos' && golemBusy(o) ? (golemAlive(o) ? 'голем жив' : 'ритуал') : power + d.mana + '💠') + '</small>', !mt || (!dotaReady(id, o) && !on), aim === 'dt:' + id || on || inside);
       if (!isStolen(o, id)) return html;
       const n = S.stolen[o].left;                              // краденая: над кнопкой — сколько ходов осталось
       return html.replace('<button', '<button data-s="1"').replace('<span>', '<em class="fstl">' + (n > 0 ? 'ходов: ' + n : 'вылезай') + '</em><span>'); }).join('');
@@ -1540,7 +1634,7 @@ window.Four = (() => {
       if (v === 'infest' && insideOf(o)) return useDota('infest', o);
       if (DOTA[v].skill && v !== 'requiem' && inCheck(S.b, o)) return toast('Сначала уйди из-под шаха.');
       if (v === 'spellsteal') { aim = null; targets = []; sel = -1; if (!dotaReady(v, o)) return; render(); return openSheet('steal'); }
-      if (aim && ((v === 'hook' && aim.startsWith('hk:')) || (v === 'charge' && aim.startsWith('ch:')) || (v === 'bind' && aim.startsWith('bd:')) || (v === 'solar' && aim.startsWith('so:')) || (v === 'arena' && aim.startsWith('ar:')) || (v === 'remnant' && aim.startsWith('rm:')) || (v === 'infest' && aim.startsWith('in:')) || (v === 'sunder' && aim.startsWith('su:')) || (v === 'bomb' && aim.startsWith('mi:')) || (v === 'tempest' && aim.startsWith('tp:')))) { aim = null; targets = []; return render(); }
+      if (aim && ((v === 'hook' && aim.startsWith('hk:')) || (v === 'charge' && aim.startsWith('ch:')) || (v === 'bind' && aim.startsWith('bd:')) || (v === 'solar' && aim.startsWith('so:')) || (v === 'arena' && aim.startsWith('ar:')) || (v === 'remnant' && aim.startsWith('rm:')) || (v === 'infest' && aim.startsWith('in:')) || (v === 'sunder' && aim.startsWith('su:')) || (v === 'bomb' && aim.startsWith('mi:')) || (v === 'tempest' && aim.startsWith('tp:')) || (v === 'chaos' && aim.startsWith('cx:')))) { aim = null; targets = []; return render(); }
       sel = -1; aim = aim === a ? null : a; targets = aim && dotaReady(v, o) ? dotaTargets(v, o) : [];
       if (aim && !targets.length) { aim = null; toast('Некуда применить.'); }
     }
@@ -1573,6 +1667,8 @@ window.Four = (() => {
       if (a.startsWith('mi:')) return useDota('bomb', S.turn, +a.slice(3), i);
       if (a === 'dt:tempest') { aim = 'tp:' + i; targets = tempestSpots(i); return render(); }
       if (a.startsWith('tp:')) return useDota('tempest', S.turn, +a.slice(3), i);
+      if (a === 'dt:chaos') { aim = 'cx:' + i; targets = tempestSpots(i); return render(); }
+      if (a.startsWith('cx:')) return useDota('chaos', S.turn, +a.slice(3), i);
       if (a.startsWith('in:')) return useDota('infest', S.turn, +a.slice(3), i);
       if (a.startsWith('su:')) return useDota('sunder', S.turn, +a.slice(3), i);
       if (a === 'dt:solar') { aim = 'so:' + i; targets = CELLS.filter(k => !foreign(S.turn, k)); return render(); }

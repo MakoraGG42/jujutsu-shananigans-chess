@@ -262,3 +262,14 @@
 .aaxe{filter:drop-shadow(0 0 10px #ff1a1a) drop-shadow(0 6px 6px #000a)}
 .aslash{border-radius:50%;background:linear-gradient(90deg,#0000,#c4000c 15%,#fff 50%,#c4000c 85%,#0000);box-shadow:0 0 16px #ff0010}
 .asplat{background:radial-gradient(circle at 50% 50%,#a8040cdd 0 28%,#0000 30%),radial-gradient(circle at 22% 34%,#a8040cdd 0 13%,#0000 15%),radial-gradient(circle at 76% 24%,#8a0209dd 0 10%,#0000 12%),radial-gradient(circle at 70% 74%,#8a0209dd 0 16%,#0000 18%),radial-gradient(circle at 26% 78%,#a8040cdd 0 7%,#0000 9%),radial-gradient(circle at 92% 56%,#a8040cdd 0 6%,#0000 8%)}
+
+/* Chaotic Offering и Echo Slam */
+.fc .fchaos{position:absolute;inset:-20%;border-radius:50%;border:3px dashed #ffd400;background:radial-gradient(closest-side,#ff8a00aa,#ffd40055 60%,#0000);box-shadow:0 0 14px #ffc400;pointer-events:none;z-index:2;animation:chaosring 2.4s linear infinite}
+@keyframes chaosring{to{transform:rotate(360deg)}}
+.fc.chanting{box-shadow:inset 0 0 0 3px #ffd400,inset 0 0 18px #ff9d00}
+.aarea{border-radius:50%;border:6px solid #ffd21a;background:radial-gradient(closest-side,#fff7b033,#ffb40044 70%,#ffd21a88);box-shadow:0 0 30px #ffc400,inset 0 0 40px #ffae00;box-sizing:border-box}
+.awave{border-radius:50%;border:10px solid #ffe45c;box-shadow:0 0 24px #ffb000,inset 0 0 24px #ffb000;box-sizing:border-box}
+.aorb{border-radius:50%;background:radial-gradient(closest-side,#fff,#fff07a 30%,#ffbf00 60%,#ff8a0000);box-shadow:0 0 12px #ffd000}
+.arock{border-radius:30% 55% 35% 60%;background:linear-gradient(135deg,#d99a3c,#5a3410);box-shadow:0 0 6px #ffb00088}
+.aquake2{border-radius:50%;background:radial-gradient(closest-side,#fff,#ffd21a 45%,#ff8a0000)}
+.fc .fpc[src^="data:"]{scale:1.18;filter:drop-shadow(0 0 6px #ff7a00) drop-shadow(0 0 2px #000)}
