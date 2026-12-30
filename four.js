@@ -321,7 +321,7 @@ window.Four = (() => {
   const emptyCells = () => CELLS.filter(i => !S.b[i] && !S.coins.includes(i) && !S.crystals.includes(i) && !S.piles.includes(i) && !S.puddles.includes(i) && !S.bees.includes(i) && !S.lamps.includes(i));
   function scatter(list, n, max) { const free = emptyCells(); while (n-- > 0 && free.length && list.length < max) list.push(free.splice(rnd(free.length), 1)[0]); }
   function lit(i) {                                           // видно ли клетку человеку ночью
-    if (!S.alive[S.human] || FourNet.sat(S.human)) return true;              // спутник и призрак видят всё
+    if (!S.alive[S.human] || FourNet.sat(S.human)) return true;              // дрон и призрак видят всё
     if (S.lamps.some(l => near(l, i, 1))) return true;
     if ((S.solar || []).some(x => inField(x.i, i)) || (S.rem || []).some(x => x.i === i)) return true;      // солнечный свет и огонь видно всем
     if (S.bliz > 0) return false;                             // в метель свечи не помогают
@@ -1501,7 +1501,7 @@ window.Four = (() => {
     const wx = night && sn === 'winter' ? 'snow' : S.rain > 0 ? 'rain' : sn === 'spring' ? (S.honey && !night ? 'honey' : 'petals') : sn === 'autumn' && !night ? 'leaves' : '';
     if (window.pfxSet) window.pfxSet(wx, S.bliz > 0, $('#fwx'));
     const wrap = $('.fwrap'); wrap.dataset.season = sn; wrap.classList.toggle('honey', !!S.honey && !night); wrap.classList.toggle('flood', S.rain > 0); wrap.classList.toggle('raining', S.rain > 0);
-    $('#fseason').textContent = SEASONS[sn].ic + ' ' + SEASONS[sn].n + ' · ' + (night ? '🌙 ночь' : '☀️ день') + ' (ещё ' + left + ') · смена через ' + (RULES.seasonLen - S.ply % RULES.seasonLen);
+    $('#fseason').textContent = SEASONS[sn].ic + ' ' + SEASONS[sn].n + ' · ' + (night ? '🌙 ночь' + (S.alive[S.human] && FourNet.sat(S.human) ? ' · 🛸 светит дрон' : '') : '☀️ день') + ' (ещё ' + left + ') · смена через ' + (RULES.seasonLen - S.ply % RULES.seasonLen);
     if (S.banner) { toast(S.banner); S.banner = null; }
     $('#falarm').classList.toggle('hidden', !S.missile);
     $('#fstatus').textContent = S.over ? S.over : S.dive && mt ? 'Бум! Лететь дальше или остаться?' : mt ? (aim ? (aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && !['dt:fist', 'dt:culling', 'dt:frost'].includes(aim) ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('so:') ? 'Solar Guardian: куда прыгнуть' : aim.startsWith('ar:') ? 'Арена: выбери соседнюю клетку' : aim.startsWith('rm:') ? 'Remnant: где поставить клона' : aim.startsWith('in:') ? 'Infest: в кого залезть' : aim.startsWith('su:') ? 'Sunder: с кем обменяться' : aim.startsWith('mi:') ? 'Мина: куда поставить' : aim.startsWith('tp:') ? 'Tempest: где появится копия' : aim.startsWith('cx:') ? 'Chaotic Offering: где встанет голем' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
@@ -1514,7 +1514,7 @@ window.Four = (() => {
       btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('web', '📱 Интернет<small>⭐ ' + FourNet.score(o) + '</small>', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + (window.innerWidth >= 700 ? btn('view', isPc() ? '📱 Вид как на телефоне' : '🖥 Вид для компьютера', false) : '') + '</div>' +
       '<div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>' +
       invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + (S.dive && mt ? '<div class="fdive">' + btn('fly:go', '☄️ Лететь дальше', false) + btn('fly:stop', '✋ Остаться здесь', false) + '</div>' : '') +
-      '<div class="fver">версия 30.12 · 17</div>');
+      '<div class="fver">версия 30.12 · 18</div>');
     if (FourGhost.isGhost()) $('#fbar').innerHTML = ic(FourGhost.panel() + '<div class="fside"><div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>');
     applyView();
     renderSheet();
@@ -1549,9 +1549,22 @@ window.Four = (() => {
     return '<div class="fskills"><div class="fmana"><i style="width:' + S.mana[o] / RULES.manaMax * 100 + '%"></i><b>💠 ' + S.mana[o] + '/' + RULES.manaMax + '</b></div>' +
       (dota ? '<div class="fitems">' + dota + '</div>' : '') + (spells ? '<div class="fspells">' + spells + '</div>' : '') + '</div>';
   }
+  /* дрон летает над доской и водит прожектором */
+  function droneFx(on) {
+    const wrap = $('.fwrap'); let d = wrap.querySelector('.fdrone');
+    if (!on) { if (d) d.remove(); return; }
+    if (d) return;
+    d = document.createElement('div'); d.className = 'fdrone';
+    d.innerHTML = '<div class="dfly"><i class="dlight"></i><b>🛸</b></div><span>🛸 Светит дрон</span>';
+    wrap.appendChild(d);
+    const at_ = (x, y) => ({ left: x + '%', top: y + '%' });
+    d.firstChild.animate([at_(22, 24), at_(74, 30), at_(64, 72), at_(30, 66), at_(50, 45), at_(22, 24)], { duration: 11000, iterations: Infinity, easing: 'ease-in-out' });
+  }
   /* ночь: тьма с круглыми мягкими пятнами света и тёплое свечение поверх */
   function paintNight() {
-    const dark = $('#fdark'), glow = $('#fglow'), night = isNight() && S.alive[S.human] && !FourNet.sat(S.human);
+    const dark = $('#fdark'), glow = $('#fglow'), night = isNight();
+    const ghost = !S.alive[S.human], drone = night && !ghost && FourNet.sat(S.human), seer = ghost || drone;   // призрак и дрон видят всё, но ночь остаётся ночью
+    droneFx(drone);
     dark.style.display = glow.style.display = night ? '' : 'none';
     if (!night) return;
     const size = dark.clientWidth; if (!size) return;
@@ -1559,7 +1572,7 @@ window.Four = (() => {
     const ctx = cv => { cv.width = cv.height = Math.round(size * k); const g = cv.getContext('2d'); g.scale(k, k); return g; };
     const d = ctx(dark), w = ctx(glow), mid = i => { const [r, c] = view(i); return [(c + .5) * u, (r + .5) * u]; };
     const spot = (g, x, y, r, stops) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); for (const [at_, col] of stops) gr.addColorStop(at_, col); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-    d.fillStyle = 'rgba(3,6,22,.9)';
+    d.fillStyle = seer ? 'rgba(3,8,30,.5)' : 'rgba(3,6,22,.9)';
     for (const i of CELLS) { const [r, c] = view(i), x = Math.floor(c * u), y = Math.floor(r * u); d.fillRect(x, y, Math.floor((c + 1) * u) - x, Math.floor((r + 1) * u) - y); }
     const lamps = S.lamps, candles = S.bliz > 0 ? [] : CELLS.filter(i => S.b[i] && S.b[i].o === S.human && S.b[i].candle);
     d.globalCompositeOperation = 'destination-out';
@@ -1573,6 +1586,7 @@ window.Four = (() => {
     for (const i of prey) { const [x, y] = mid(i); spot(w, x, y, u * .9, [[0, 'rgba(255,20,20,.55)'], [.55, 'rgba(200,0,0,.3)'], [1, 'rgba(160,0,0,0)']]); }
     for (const i of candles) { const [x, y] = mid(i); spot(w, x, y - u * .2, u * 1.9, [[0, 'rgba(255,170,60,.34)'], [.45, 'rgba(255,120,30,.14)'], [1, 'rgba(255,90,0,0)']]); }
     for (const i of lamps) { const [x, y] = mid(i); spot(w, x, y, u * 2.2, [[0, 'rgba(255,196,90,.42)'], [.45, 'rgba(255,140,40,.17)'], [1, 'rgba(255,100,0,0)']]); }
+    if (drone) for (const i of CELLS) if (S.b[i] && S.b[i].o !== S.human) { const [x, y] = mid(i); spot(w, x, y, u * .75, [[0, 'rgba(90,255,170,.34)'], [.7, 'rgba(60,230,150,.2)'], [1, 'rgba(0,200,120,0)']]); }
     for (const i of targets) { const [x, y] = mid(i); w.fillStyle = 'rgba(61,242,122,.6)'; w.beginPath(); w.arc(x, y, u * .17, 0, 7); w.fill(); }
     if (S.missile) for (const i of S.missile.cells) { const [x, y] = mid(i); spot(w, x, y, u * .8, [[0, 'rgba(255,40,30,.8)'], [1, 'rgba(255,0,0,0)']]); }
   }

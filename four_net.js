@@ -10,6 +10,7 @@ window.FourNet = (() => {
     good: 7000, great: 9000, term: 8,                                                       // кредит: порог и срок в своих ходах
     loans: [{ get: 10, back: 13, need: 7000 }, { get: 20, back: 25, need: 9000 }],
     pturns: 3, satPrice: 5, satTurns: 3, pay: 2,                                             // спутник, зарплата за подработку
+    bookTurns: 5, shift: 3,                                                                   // трудовая книжка и смены
     every: 5, bonus: 2                                                                         // раз в 5 своих ходов: пособие или низкий приоритет
   };
   const FOOD = [{ name: 'Бургер', ic: '🍔', price: 3, food: 6 }, { name: 'Королевский пир', ic: '🍗', price: 6, food: 99 }];
@@ -20,7 +21,7 @@ window.FourNet = (() => {
     pizza: { name: 'Курьер с пиццей', ic: '🍕', price: 3, note: 'звонит в дверь и не уходит' }
   };
   const BOT_LINES = ['кто съел мою пешку', 'ребята, давайте жить дружно', 'я не бот, честно', 'гг будет скоро', 'у меня лаги', 'красивый ход был', 'кто-нибудь видел мои мины?', 'пойду посмотрю тиктоки'];
-  const URLS = { home: 'gorod.net', rep: 'poryadochnost.gov', bank: 'belybank.com', chat: 'chatik.su', work: 'podrabotka.ru', food: 'eda-dron.com', sat: 'sputnik.gov', tok: 'tiktak.tv', joke: 'joke.com' };
+  const URLS = { home: 'gorod.net', rep: 'poryadochnost.gov', bank: 'belybank.com', chat: 'chatik.su', work: 'podrabotka.ru', food: 'eda-dron.com', sat: 'dron-svet.ru', tok: 'tiktak.tv', joke: 'joke.com' };
 
   /* маты: сравниваем начало каждого слова, чтобы «корабль» и «оскорблять» не считались */
   const BAD = new RegExp('^(' + [
@@ -41,13 +42,19 @@ window.FourNet = (() => {
   const web = () => {
     const S = G();
     if (!S.web) S.web = { sc: [R.start, R.start, R.start, R.start], card: [0, 0, 0, 0], bank: [0, 0, 0, 0], loan: [null, null, null, null], chat: [], pr: [[], [], [], []] };
-    S.web.sat = S.web.sat || [0, 0, 0, 0]; S.web.job = S.web.job || [-1, -1, -1, -1];
+    S.web.sat = S.web.sat || [0, 0, 0, 0]; S.web.book = S.web.book || [0, 0, 0, 0]; S.web.next = S.web.next || [0, 0, 0, 0];
     return S.web;
   };
   const me = () => G().human;
   const score = o => web().sc[o];
   const rank = v => v >= R.great ? 'отличная' : v >= R.good ? 'хорошая' : v >= 4000 ? 'так себе' : 'ужасная';
-  const lower = (o, n) => { const w = web(); w.sc[o] = Math.max(0, w.sc[o] - n); };
+  const lower = (o, n) => {
+    const w = web(); w.sc[o] = Math.max(0, w.sc[o] - n);
+    if (w.sc[o] <= R.good && w.book[o]) {                     // плохая порядочность: трудовую забирают
+      w.book[o] = 0; A.say('📕 ' + A.SIDE[o].name + ': трудовую книжку забрали');
+      if (o === me()) A.toast('📕 Трудовую книжку забрали');
+    }
+  };
   const active = o => (web().pr[o] || []).filter(x => x.left > 0);
   const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -71,6 +78,7 @@ window.FourNet = (() => {
     w.sc[o] = Math.min(R.max, w.sc[o] + R.calm);
     w.pr[o] = active(o).map(x => ({ id: x.id, left: x.left - 1 })).filter(x => x.left > 0);
     if (w.sat[o] > 0) w.sat[o]--;
+    if (w.book[o] > 0 && --w.book[o] === 0) { w.book[o] = -1; if (o === me()) A.toast('📗 Трудовая книжка готова!'); }
     if (S.hn[o] % R.every === 0) {                             // порядочность влияет на жизнь
       if (w.sc[o] >= R.great) { if (w.card[o]) w.bank[o] += R.bonus; else S.money[o] += R.bonus; if (o === me()) A.toast('⭐ Пособие за порядочность: +2'); }
       else if (w.sc[o] < 4000) { S.mana[o] = Math.max(0, S.mana[o] - 1); if (o === me()) A.toast('⭐ Низкий приоритет: −1 мана'); }
@@ -101,11 +109,18 @@ window.FourNet = (() => {
     if (k === 'go') return go(v);
     if (!can()) return;
     const w = web(), S = G(), o = me();
+    if (k === 'book') {
+      if (w.book[o] || w.sc[o] < R.great) return;
+      w.book[o] = R.bookTurns;
+      return done('📝 Заявление принято');
+    }
     if (k === 'job') {
+      if (w.book[o] !== -1) return A.toast('Без трудовой книжки на работу не берут.');
       if (!w.card[o]) return A.toast('Зарплата приходит на карту. Оформи её в Белом Банке.');
-      if (w.job[o] === S.ply) return;
-      w.job[o] = S.ply;
-      if (+v !== task().answer) return done('❌ Неверно. Начальник недоволен.');
+      if (shiftIn(o)) return;
+      const right = task().answer;
+      w.next[o] = S.hn[o] + R.shift;
+      if (+v !== right) return done('❌ Неверно. Начальник недоволен.');
       w.bank[o] += R.pay; return done('✅ Зарплата на карте: +2');
     }
     if (k === 'food') {
@@ -117,8 +132,8 @@ window.FourNet = (() => {
     }
     if (k === 'sat') {
       if (!w.card[o] || w.bank[o] < R.satPrice) return A.toast('На карте не хватает денег.');
-      if (w.sat[o]) return A.toast('Спутник уже работает.');
-      w.bank[o] -= R.satPrice; w.sat[o] = R.satTurns; return done('🛰 Спутник включён');
+      if (w.sat[o]) return A.toast('Дрон уже летает.');
+      w.bank[o] -= R.satPrice; w.sat[o] = R.satTurns; return done('🛸 Дрон взлетел');
     }
     if (k === 'card') { if (!w.card[o]) { w.card[o] = 1; done('💳 Карта оформлена!'); } return; }
     if (k === 'put') { const n = Math.min(5, S.money[o]); if (!w.card[o] || !n) return A.toast('Нет монет.'); S.money[o] -= n; w.bank[o] += n; return done(); }
@@ -157,15 +172,57 @@ window.FourNet = (() => {
   }
 
   /* ---------- страницы ---------- */
-  /* пример на подработке: одинаковый до конца хода, чтобы не перебирать перерисовкой */
-  const task = () => { const n = G().ply * 7 + me() * 13 + (G().id % 97), a = 6 + n % 14, b = 3 + (n * 3) % 8; return { q: a + ' × ' + b, answer: a * b, list: [a * b, a * b + b, a * b - a].sort((x, y) => (x * 7919 + n) % 101 - (y * 7919 + n) % 101) }; };
+  /* ---- трудовая книжка и задачи на подработке ---- */
+  const bookState = o => web().book[o];                        // 0 — нет, >0 — ещё оформляется столько ходов, -1 — на руках
+  const shiftIn = o => Math.max(0, web().next[o] - G().hn[o]);
+  /* задача зависит только от партии, игрока и номера смены: перерисовкой её не перебрать */
+  function task() {
+    const o = me();
+    let seed = (G().id % 2147483647) ^ (G().hn[o] * 2654435761 + o * 97 + 13);
+    const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    const sg = n => (n < 0 ? ' − ' + -n : ' + ' + n);
+    const k = (n, x) => (n ? (n < 0 ? ' − ' : ' + ') + (Math.abs(n) === 1 ? '' : Math.abs(n)) + x : '');
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = int(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const make = (level, text, right, wrong) => {
+      const list = [String(right)];
+      for (const w of wrong) if (list.length < 4 && !list.includes(String(w))) list.push(String(w));
+      for (let n = 1; list.length < 4; n++) if (!list.includes(String(right + n * 3))) list.push(String(right + n * 3));
+      shuffle(list);
+      return { level, text, list, answer: list.indexOf(String(right)) };
+    };
+    const num = (level, text, v) => make(level, text, v, shuffle([v + int(1, 4), v - int(1, 4), v + 10, v - 10, v * 2]));
+    const roll = rnd(), level = roll < .35 ? 1 : roll < .7 ? 2 : 3;
+    if (level === 1) {
+      const a = int(6, 19), b = int(3, 12), c = int(2, 9);
+      return int(0, 1) ? num(1, a + ' × ' + b + ' = ?', a * b) : num(1, (a * 3) + ' + ' + b + ' × ' + c + ' = ?', a * 3 + b * c);
+    }
+    if (level === 2) {
+      const type = int(0, 2);
+      if (type === 0) { const p = int(1, 19) * 5, n = int(2, 24) * 20; return num(2, p + '% от ' + n + ' = ?', p * n / 100); }
+      if (type === 1) { const x = int(-9, 12) || 4, a = int(3, 9), b = int(-30, 30) || 7; return num(2, 'Найди x: ' + a + 'x' + sg(b) + ' = ' + (a * x + b), x); }
+      const a = int(12, 25), b = int(4, 11), c = int(2, 9);
+      return num(2, a + '² − ' + b + ' × ' + c + ' = ?', a * a - b * c);
+    }
+    const type = int(0, 4);
+    if (type <= 1) {                                            // квадратное уравнение через дискриминант
+      const x1 = int(-9, 6), x2 = x1 + int(1, 9), a = int(1, 3), bb = -a * (x1 + x2), cc = a * x1 * x2;
+      const eq = (a > 1 ? a : '') + 'x²' + k(bb, 'x') + (cc ? sg(cc) : '') + ' = 0';
+      const pair = (p, q) => Math.min(p, q) + ' ; ' + Math.max(p, q);
+      return make(3, 'Найди x₁ и x₂: ' + eq, pair(x1, x2), shuffle([pair(-x1, -x2), pair(x1 - 1, x2 + 1), pair(x1, -x2), pair(x1 + 1, x2 + 1), pair(-x1, x2 + 2)]));
+    }
+    if (type === 2) { const a = int(2, 5), b = int(-6, 6) || 2, c = int(-9, 9) || 3, x = int(-3, 4) || 2; return num(3, 'f(x) = ' + a + 'x³' + k(b, 'x²') + k(c, 'x') + '. Найди f′(' + x + ')', 3 * a * x * x + 2 * b * x + c); }
+    if (type === 3) { const x = int(-7, 9), y = int(-7, 9), a = int(2, 5), b = int(2, 5), c = a + int(1, 3); return make(3, a + 'x + ' + b + 'y = ' + (a * x + b * y) + ' и ' + c + 'x − ' + b + 'y = ' + (c * x - b * y) + '. Найди x ; y', x + ' ; ' + y, shuffle([y + ' ; ' + x, (x + 1) + ' ; ' + (y - 1), -x + ' ; ' + y, x + ' ; ' + (y + 2), (x - 2) + ' ; ' + y])); }
+    const n = int(3, 8), m = int(4, 7);
+    return num(3, 'log₂ ' + (2 ** n) + ' + ' + m + '! / ' + (m - 2) + '! = ?', n + m * (m - 1));
+  }
   const link = (p, t) => '<a data-w="go:' + p + '">' + t + '</a>';
   const b = (a, t, off) => '<button data-w="' + a + '"' + (off ? ' disabled' : '') + '>' + t + '</button>';
   const repHead = o => '<div class="wrep r' + (score(o) >= R.great ? 3 : score(o) >= R.good ? 2 : score(o) >= 4000 ? 1 : 0) + '"><b>' + score(o) + '</b><small>порядочность: ' + rank(score(o)) + '</small></div>';
   let prankTo = -1;
   const PAGES = {
     home: o => '<h2>🌐 Городская сеть</h2>' + repHead(o) + '<div class="wtiles">' +
-      [['bank', '🏦', 'Белый Банк'], ['work', '💼', 'Подработка'], ['food', '🍔', 'ЕдаДрон'], ['sat', '🛰', 'Спутник'], ['chat', '💬', 'Чатик'], ['tok', '🎵', 'ТикТак'], ['joke', '🤡', 'joke.com'], ['rep', '⭐', 'Порядочность']].map(([p, ic, n]) => '<button data-w="go:' + p + '"><i>' + ic + '</i><span>' + n + '</span></button>').join('') + '</div>',
+      [['bank', '🏦', 'Белый Банк'], ['work', '💼', 'Подработка'], ['food', '🍔', 'ЕдаДрон'], ['sat', '🛸', 'Дрон'], ['chat', '💬', 'Чатик'], ['tok', '🎵', 'ТикТак'], ['joke', '🤡', 'joke.com'], ['rep', '⭐', 'Порядочность']].map(([p, ic, n]) => '<button data-w="go:' + p + '"><i>' + ic + '</i><span>' + n + '</span></button>').join('') + '</div>',
     rep: o => '<h2>⭐ Порядочность</h2>' + repHead(o) +
       '<ul><li>маты в чатике: −' + R.swear + '</li><li>убийство фигуры: −' + R.kill + '</li><li>кредит не отдан вовремя: −' + R.late + ', потом −' + R.stillLate + ' каждый ход</li><li>спокойный ход: +' + R.calm + '</li></ul>' +
       '<p>От ' + R.great + ': пособие ' + R.bonus + ' раз в ' + R.every + ' своих ходов. Ниже 4000: низкий приоритет, −1 мана раз в ' + R.every + ' ходов.</p><p>Кредит дают только от ' + R.good + '. Большой кредит — от ' + R.great + '.</p><h3>У всех</h3>' +
@@ -181,14 +238,25 @@ window.FourNet = (() => {
       return h + R.loans.map((L, n) => '<div class="wjl"><i>💰</i><span><b>Взять ' + L.get + '</b><small>вернуть ' + L.back + ' за ' + R.term + ' своих ходов' + (score(o) < L.need ? ' · нужна порядочность ' + L.need : '') + '</small></span>' + b('loan:' + n, 'Взять', !mt || score(o) < L.need) + '</div>').join('');
     },
     work: o => {
-      const w = web(), t = task();
-      return '<h2>💼 Подработка</h2><p>Один пример за свой ход. Верный ответ: ' + R.pay + ' 🪙 на карту.</p>' +
-        (!w.card[o] ? '<p>Сначала карта: ' + link('bank', 'Белый Банк') + '.</p>' : w.job[o] === G().ply ? '<p>На этом ходу смена окончена.</p>' : '<h3>' + t.q + ' = ?</h3><div class="wrow">' + t.list.map(n => b('job:' + n, n, !A.myTurn())).join('') + '</div>') + '<p>На карте: <b>' + w.bank[o] + '</b></p>';
+      const w = web(), st = bookState(o), v = score(o), mt = A.myTurn();
+      let h = '<h2>💼 Подработка</h2>';
+      if (st !== -1) {
+        h += '<div class="wbook off"><b>📕 Трудовая книжка</b><small>' + (st > 0 ? 'оформляется' : 'не оформлена') + '</small></div><p>Без трудовой книжки на работу не берут. Её оформляют ' + R.bookTurns + ' своих ходов и только при порядочности от ' + R.great + '. Упадёт до ' + R.good + ' — заберут.</p>';
+        if (st > 0) return h + '<p>Будет готова через ходов: <b>' + st + '</b></p>';
+        if (v < R.great) return h + '<p class="wbad">❌ Не оформляют: порядочность ' + v + ', нужно ' + R.great + '.</p>';
+        return h + b('book', '📝 Подать на трудовую', !mt);
+      }
+      h += '<div class="wbook"><b>📗 Трудовая книжка</b><small>на руках · заберут, если порядочность ' + R.good + ' или ниже</small></div>';
+      if (!w.card[o]) return h + '<p>Сначала карта: ' + link('bank', 'Белый Банк') + '.</p>';
+      h += '<p>Смена раз в ' + R.shift + ' своих хода. Верный ответ: ' + R.pay + ' 🪙 на карту.</p>';
+      if (shiftIn(o)) return h + '<p>Следующая смена через ходов: <b>' + shiftIn(o) + '</b></p><p>На карте: <b>' + w.bank[o] + '</b></p>';
+      const t = task();
+      return h + '<p class="wlvl">' + ['', '🟢 Задача простая', '🟡 Задача средняя', '🔴 Задача жёсткая'][t.level] + '</p><div class="wtask">' + t.text + '</div><div class="wans">' + t.list.map((x, n) => b('job:' + n, x, !mt)).join('') + '</div><p class="whint">Одна попытка: ошибся — смена пропала.</p>';
     },
     food: o => '<h2>🍔 ЕдаДрон</h2><p>Дрон кормит короля прямо на поле. Ход не тратится.</p><p>Сытость: <b>' + G().food[o] + '/' + A.food + '</b> · на карте: <b>' + web().bank[o] + '</b></p>' +
       FOOD.map((f, n) => '<div class="wjl"><i>' + f.ic + '</i><span><b>' + f.name + '</b><small>' + (f.food > 50 ? 'полная сытость' : 'сытость +' + f.food) + '</small></span>' + b('food:' + n, f.price + ' 💳', !A.myTurn() || web().bank[o] < f.price) + '</div>').join(''),
-    sat: o => '<h2>🛰 Спутник</h2><p>' + R.satTurns + ' своих хода ночь тебе не мешает и видны чужие мины.</p><p>На карте: <b>' + web().bank[o] + '</b></p>' +
-      (web().sat[o] ? '<p>Работает ещё ходов: <b>' + web().sat[o] + '</b></p>' : b('sat', 'Включить за ' + R.satPrice + ' 💳', !A.myTurn() || web().bank[o] < R.satPrice)),
+    sat: o => '<h2>🛸 Дрон-прожектор</h2><p>Дрон ' + R.satTurns + ' своих хода летает над полем и подсвечивает ночью: видно чужие фигуры и мины.</p><p>На карте: <b>' + web().bank[o] + '</b></p>' +
+      (web().sat[o] ? '<p>Летает ещё ходов: <b>' + web().sat[o] + '</b></p>' : b('sat', 'Запустить за ' + R.satPrice + ' 💳', !A.myTurn() || web().bank[o] < R.satPrice)),
     chat: () => '<h2>💬 Чатик</h2><p class="whint">Пиши всем игрокам. За маты падает порядочность.</p><div class="wlist"></div><form class="wform"><input maxlength="120" autocomplete="off" placeholder="Сообщение…"><button aria-label="Отправить">➤</button></form>',
     joke: o => {
       const w = web(), others = [0, 1, 2, 3].filter(k => k !== o && G().alive[k]);
