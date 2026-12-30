@@ -106,8 +106,8 @@ window.TikTok = (() => {
     box.querySelector('.tnext').onclick = () => show(1);
     box.querySelector('.tlike').onclick = e => e.target.classList.toggle('on');
     timer = setInterval(() => {
-      const ph = document.getElementById('phone');
-      if (!box || !box.isConnected || !ph.classList.contains('open')) return stop();
+      const ph = box && box.closest('#phone, #fphone');          // телефон обычной игры или режима на четверых
+      if (!box || !box.isConnected || !ph || !ph.classList.contains('open')) return stop();
       if (!document.hidden && onSec) onSec();
     }, 1000);
   }
