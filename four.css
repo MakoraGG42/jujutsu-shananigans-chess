@@ -316,3 +316,58 @@
 .fdrone .dlight{position:absolute;left:0;top:0;width:calc(var(--fs)*.42);height:calc(var(--fs)*.42);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(225,255,235,.5),rgba(120,255,180,.26) 45%,rgba(80,255,160,0) 70%);mix-blend-mode:screen}
 .fdrone b{position:absolute;left:0;top:0;transform:translate(-50%,-120%);font-size:calc(var(--fs)*.085);filter:drop-shadow(0 0 8px #7dffb8)}
 .fdrone span{position:absolute;left:50%;top:4px;transform:translateX(-50%);white-space:nowrap;background:#04140ccc;color:#8dffc0;border:1px solid #5dffa9;border-radius:12px;padding:2px 10px;font-size:11px;font-weight:800}
+/* кто кастует */
+#fboard{position:relative}
+#fboard .fcastl{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible}
+.fc.casting{outline:3px solid #fff;outline-offset:-3px;z-index:3}
+.fc .fcastb{position:absolute;left:50%;top:-38%;transform:translateX(-50%);z-index:6;width:74%;height:74%;border-radius:50%;background:#14100b;border:2px solid var(--c);display:flex;align-items:center;justify-content:center;font-size:calc(var(--fs)/27);line-height:1;pointer-events:none;box-shadow:0 0 8px var(--c)}
+.fc .fcastt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--fs)/20);opacity:.85;pointer-events:none;z-index:1}
+/* персонажи и домен */
+img[src$="#t0"]{filter:sepia(1) saturate(5) hue-rotate(162deg) brightness(1.02) drop-shadow(0 1px 2px #000)!important}
+img[src$="#t1"]{filter:sepia(1) saturate(6) hue-rotate(185deg) brightness(.85) drop-shadow(0 1px 2px #000)!important}
+img[src$="#t2"]{filter:sepia(1) saturate(5) hue-rotate(122deg) brightness(.95) drop-shadow(0 1px 2px #000)!important}
+img[src$="#t3"]{filter:sepia(1) saturate(2) hue-rotate(160deg) brightness(1.2) drop-shadow(0 1px 2px #000)!important}
+#fboard .fc.void{background:#04050c!important}
+#fboard .fc.void::before,#fboard .fc.void::after{display:none}
+.fdome{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.fwrap .fdomv{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:8px;overflow:hidden;background:radial-gradient(circle at 50% 45%,#2b2f8f,#0b0b34 45%,#010108 80%)}
+.fdomv .dstars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.fdomv .dhead{position:relative;color:#dff4ff;font-weight:900;font-size:13px;text-align:center;text-shadow:0 0 8px #6fd3ff}
+.fdomv .dgrid{position:relative;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:3px;width:78%;aspect-ratio:1}
+.fdomv .dc{position:relative;padding:4%;margin:0;min-width:0;min-height:0;border:1px solid #9fd8ff66;border-radius:8px;background:#ffffff12;cursor:pointer}
+.fdomv .dc img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.fdomv .dc.still{opacity:.55}
+.fdomv .dc.sel{background:#6fd3ff66;border-color:#fff}
+.fdomv .dc.tg{background:#3df27a55;border-color:#3df27a}
+.fdomv .dc em{position:absolute;top:0;right:2px;font-style:normal;font-size:12px}
+.fdomv .dbtns{position:relative;display:flex;gap:8px;align-items:stretch}
+.fdomv .dbtns button{padding:8px 14px;border-radius:10px;border:1px solid #9fd8ff;background:#0009;color:#fff;font-weight:800;cursor:pointer}
+.fult{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:8px;border:2px solid var(--c);border-radius:14px;background:#0008;box-shadow:0 0 12px #0008}
+.fult h4{margin:0;color:var(--c);font-size:17px}.fult small{font-size:12px;opacity:.9}
+#four .ultb{position:relative;overflow:hidden;width:100%;max-width:220px;min-height:52px;border-radius:12px;border:2px solid #6fd3ff;background:#071426;color:#fff;cursor:pointer;opacity:1}
+#four .ultb i{position:absolute;left:0;right:0;bottom:0;background:#1d5f9e88}
+#four .ultb b{position:relative;font-size:13px}
+#four .ultb:disabled{filter:grayscale(.6);cursor:default;border-color:#46586c}
+#four .ultb.ready{box-shadow:0 0 14px #6fd3ff,inset 0 0 16px #2a8fd6}
+#four .ultb.close.ready{border-color:#fff;box-shadow:0 0 14px #fff}
+#fpick{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:#05070ff2;overflow:auto;padding:12px;box-sizing:border-box;color:#f3efe2}
+#fpick .pbox{margin:auto;width:100%;max-width:620px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+#fpick h3{margin:0;font-size:24px}#fpick p{margin:0}
+#fpick .pcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;width:100%}
+#fpick .pcard{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:12px 8px;min-height:190px;border-radius:14px;border:2px solid #444c60;background:#111728;color:inherit;cursor:pointer}
+#fpick .pcard img{width:74px;height:74px;object-fit:contain}#fpick .pcard b{font-size:18px}#fpick .pcard small{font-size:12px;opacity:.85}
+#fpick .pcard.on{border-color:var(--c);box-shadow:0 0 18px var(--c);background:#10243a}
+#fpick .pcard.lock{cursor:default;opacity:.45;justify-content:center}#fpick .pcard.lock i{font-size:46px;font-style:normal;font-weight:900}
+#fpick .pnote{font-size:13px;line-height:1.4;max-width:460px}
+#fpick .pok{padding:12px 28px;border-radius:12px;border:2px solid #6fd3ff;background:#123e63;color:#fff;font-size:17px;font-weight:900;cursor:pointer}
+#fpick .pok:disabled{opacity:.4;cursor:default}
+#fpick .pwho{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:13px}
+#fpick .pexit{background:none;border:0;color:#aab;cursor:pointer}
+.fcut{position:fixed;inset:0;z-index:999;display:flex;align-items:center;overflow:hidden;pointer-events:none;background:#000a}
+.fcut .cband{flex:none;width:100%;display:flex;align-items:center;justify-content:center;gap:4vw;padding:3vh 0;background:linear-gradient(90deg,#000,#07142b 30%,#0d2b52 70%,#000);border-top:4px solid var(--c);border-bottom:4px solid var(--c);box-shadow:0 0 40px var(--c)}
+.fcut img{width:min(26vw,170px);height:min(26vw,170px);object-fit:contain}
+.fcut small{display:block;color:#fff;font:italic 900 clamp(14px,3.4vw,30px)/1.1 Impact,sans-serif;letter-spacing:.3em}
+.fcut b{display:block;color:var(--c);font:italic 900 clamp(30px,8vw,84px)/1 Impact,sans-serif;text-shadow:0 0 18px var(--c),3px 3px 0 #000}
+.fcut.close .cband{text-align:center;background:#000}
+.fcut.close b{font-size:clamp(70px,20vw,200px);color:#fff}
+#four #fpick ~ #ftoast{display:none}#four:has(#fpick) #ftoast{display:none}
