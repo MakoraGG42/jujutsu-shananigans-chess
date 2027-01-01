@@ -394,5 +394,5 @@ window.FourNet = (() => {
     for (let k = 0; k < 3; k++) setTimeout(popPrank, 300 + k * 200);
   }
   function close() { shut(); stopPranks(); page = 'home'; sig = ''; }
-  return { init: api => { A = api; }, reward, cardMoney, moveCard, sat, died, toggle, sync, close, killed, turnEnd, distracted, score, censor, R };
+  return { init: api => { A = api; }, fine: lower, reward, cardMoney, moveCard, sat, died, toggle, sync, close, killed, turnEnd, distracted, score, censor, R };
 })();
