@@ -13,8 +13,8 @@ window.FourChar = (() => {
       note: 'Раз в 36 своих ходов за 8 душ: домен на 4 хода. Внутри ходят все. Вместо хода можно перекроить одну фигуру в любую (кроме королей) или мутировать свою пешку. В первый ход можно нажать 0.2: домен закроется, а переделать можно любую фигуру на доске.',
       looks: [look('Лиловые', '#c06bff', 'm0'), look('Сиреневые', '#e3b3ff', 'm1'), look('Сливовые', '#8a3fd1', 'm2'), look('Пурпурные', '#ff6be8', 'm3')] }
   ,
-    higuruma: { name: 'Хигурума', ult: 'Смертный приговор', passive: 'Порядочность 10000', about: 'Порядочность всегда 10000, и ты можешь выписывать штрафы (−300).', title: 'DEADLY SENTENCING', sound: 'domain_higuruma.mp3',
-      note: 'Раз в 40 своих ходов за 4 души: ты и король оштрафованного врага (его фигура в 4 клетках от твоего короля) уходите в зал суда. Каждый раунд оба тайно отвечают. Совпало — очко, оба «Покориться» — сразу 3. Набери 3 за 7 раундов: враг на 15 ходов без техники, а ты с клинком правосудия.',
+    higuruma: { name: 'Хигурума', ult: 'Смертный приговор', passive: 'Порядочность 10000', about: 'Порядочность всегда 10000, и ты можешь выписывать штрафы: причина и сумма от 1 до 200 — твои.', title: 'DEADLY SENTENCING', sound: 'domain_higuruma.mp3',
+      note: 'Раз в 40 своих ходов за 4 души: выбери фигуру оштрафованного врага в 4 клетках от своего короля — и ты с королём её цвета уходите в зал суда. Каждый раунд оба тайно отвечают. Совпало — очко, оба «Покорбить» — сразу 3. Набери 3 за 7 раундов: враг на 15 ходов без техники, а ты с клинком правосудия.',
       looks: [look('Оранжевые', '#ffb12a', 'h0')] }
   };
   const PIECES = { P: 'Пешка', N: 'Конь', B: 'Слон', R: 'Ладья', Q: 'Ферзь' };
@@ -60,7 +60,7 @@ window.FourChar = (() => {
       if (!box) { box = document.createElement('div'); box.className = 'fcourt'; box.innerHTML = HALL + '<div class="cin"></div>'; wrap.appendChild(box); box.animate([{ opacity: 0, transform: 'scale(1.2)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 600 }); }
       const dots = '●'.repeat(c.score) + '○'.repeat(Math.max(0, A.COURT.need - c.score));
       const h = '<div class="chead"><b>⚖️ Зал суда</b><span>' + A.SIDE[c.o].name + ' vs ' + A.SIDE[c.t].name + '</span></div>' +
-        '<div class="cfine"><small>Обвинение</small><b>' + c.fine + '</b></div>' +
+        '<div class="cfine"><small>Обвинение</small><b data-noi18n>' + c.fine + '</b></div>' +
         '<div class="cscore">' + dots + '<small>Раундов осталось: ' + c.left + '</small></div>' +
         '<div class="crole">' + (judge ? 'Ты обвинитель: угадай его ответ.' : 'Тебя судят: не дай совпасть.') + '</div>' +
         '<div class="cbtns">' + A.PLEAS.map((p, k) => '<button data-a="court:' + k + '">' + p + '</button>').join('') + '</div>';
@@ -130,6 +130,7 @@ window.FourChar = (() => {
       box = document.createElement('div'); box.className = 'fdomv ' + kind; box.dataset.kind = kind;
       box.innerHTML = BACK[kind]() + '<div class="dhead"></div><div class="dgrid"></div><div class="dbtns"></div><div class="dcuts"></div>';
       wrap.appendChild(box); if (kind === 'sukuna') slashes(box);
+      dragInside(box);
       box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
     }
     const [cr, cc] = A.view(d.i);
@@ -138,7 +139,7 @@ window.FourChar = (() => {
       if (!A.inField(d.i, i)) continue;
       const [r, c] = A.view(i), p = S.b[i];
       const still = p && p.t !== 'K' && kind === 'gojo';
-      cells += '<button class="dc' + (i === ui.sel ? ' sel' : '') + (ui.targets.includes(i) ? ' tg' : '') + (still ? ' still' : '') + (p && p.mv ? ' freak' : '') + '" data-a="dc:' + i + '" style="grid-row:' + (r - cr + 3) + ';grid-column:' + (c - cc + 3) + '">' +
+      cells += '<button class="dc' + (i === ui.sel ? ' sel' : '') + (ui.targets.includes(i) ? ' tg' : '') + (still ? ' still' : '') + (A.canGo(i) ? ' can' : '') + (p && p.mv ? ' freak' : '') + '" data-a="dc:' + i + '" style="grid-row:' + (r - cr + 3) + ';grid-column:' + (c - cc + 3) + '">' +
         (p ? '<img alt="" draggable="false" src="' + A.art(p.o, p.t) + '">' + (p.mv ? '<i class="stitch"></i>' : '') + (p.stun && p.frozen ? '<em>⭐</em>' : '') + (kind === 'sukuna' && p.t !== 'K' ? '<u>' + p.hp + '</u>' : '') : '') + '</button>';
     }
     const owner = d.o === o;
@@ -146,6 +147,30 @@ window.FourChar = (() => {
     box.querySelector('.dhead').textContent = kind !== 'mahito' ? HEAD[kind] : !owner ? '🫳 Чужой домен — ходят все' : mm ? '🫳 Нажми фигуру, которую перекроить' : HEAD.mahito;
     box.querySelector('.dgrid').innerHTML = cells;
     box.querySelector('.dbtns').innerHTML = '<button data-a="dskip">' + (A.inShrine(o) ? '🛡 Блок' : '⏸ Не ходить') + '</button>' + (owner && kind === 'mahito' ? '<button data-a="mh:mode"' + (mm ? ' class="on"' : '') + '>🫳 Перекроить</button>' : '') + (owner && kind !== 'sukuna' ? ultButton() : '');
+  }
+
+  function dragInside(box) {                                  // фигуры внутри можно не только нажимать, но и тащить
+    const grid = box.querySelector('.dgrid');
+    const cell = e => { const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest('.dc'); return c ? +c.dataset.a.split(':')[1] : -1; };
+    let from = -1, ghost = null;
+    const end = () => { from = -1; if (ghost) ghost.remove(); ghost = null; };
+    const move = e => { if (ghost) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; } };
+    grid.addEventListener('pointerdown', e => {
+      const i = cell(e); end(); if (i < 0 || !A.canGo(i)) return;
+      from = i;
+      const img = grid.querySelector('[data-a="dc:' + i + '"] img'), w = img.getBoundingClientRect().width, x0 = e.clientX, y0 = e.clientY;
+      const follow = ev => {
+        if (from < 0) return;
+        if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { ghost = document.createElement('img'); ghost.className = 'dghost'; ghost.src = img.getAttribute('src'); ghost.style.width = w + 'px'; document.body.appendChild(ghost); }
+        move(ev);
+      };
+      const up = ev => {
+        window.removeEventListener('pointermove', follow); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+        const a = from, b = ev.type === 'pointerup' ? cell(ev) : -1; end();
+        if (b >= 0 && b !== a) A.drag(a, b);                    // без сдвига сработает обычный тап
+      };
+      window.addEventListener('pointermove', follow); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
   }
 
   /* ---- превращение фигуры и конструктор мутанта ---- */
@@ -193,7 +218,7 @@ window.FourChar = (() => {
     const S = A.state(), board = A.root().querySelector('#fboard'), q = board.getBoundingClientRect(), u = q.width / A.N; if (!u) return;
     if (f.k === 'verdict' || f.k === 'fine') {
       const e = document.createElement('div'); e.className = 'fverd ' + f.k;
-      e.innerHTML = f.k === 'fine' ? '<div class="stamp">🧾 ШТРАФ<small>' + A.SIDE[f.t].name + '</small></div>'
+      e.innerHTML = f.k === 'fine' ? '<div class="stamp">🧾 ШТРАФ<small>' + A.SIDE[f.t].name + (f.n ? ' · −' + f.n : '') + '</small></div>'
         : '<div class="vbox"><div class="vrow"><span><small>' + A.SIDE[f.o].name + '</small><b>' + A.PLEAS[f.j] + '</b></span><i>' + (f.j === f.d ? '=' : '≠') + '</i><span><small>' + A.SIDE[f.t].name + '</small><b>' + A.PLEAS[f.d] + '</b></span></div><div class="vsum">' + (f.score >= A.COURT.need ? 'ВИНОВЕН' : f.left <= 0 ? 'СУД РАСПАЛСЯ' : f.score + '/' + A.COURT.need) + '</div></div>';
       document.body.appendChild(e); const t = f.k === 'fine' ? 1500 : 2300;
       e.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: t, fill: 'forwards' });

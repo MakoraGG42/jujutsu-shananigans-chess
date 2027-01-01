@@ -90,8 +90,8 @@ window.Four = (() => {
   const N = 14, KEY = 'spg-four-v4';
   const BASE = SIDE.map(s => ({ name: s.name, col: s.col, sp: s.sp }));
   const ULT = { gojo: { every: 33, souls: 6, left: 5 }, sukuna: { every: 33, souls: 6, left: 5 }, mahito: { every: 36, souls: 8, left: 4 }, higuruma: { every: 40, souls: 4, left: 7 } };
-  const COURT = { reach: 4, need: 3, perPoint: 5, swordCd: 4, fine: 300, fineCd: 3 };
-  const PLEAS = ['Покориться', 'Молчание', 'Отрицание'];
+  const COURT = { reach: 4, need: 3, perPoint: 5, swordCd: 4, fineMin: 1, fineMax: 200, fineCd: 3 };
+  const PLEAS = ['Покорбить', 'Молчание', 'Отрицание'];
   const FINES = ['Конь припаркован в неположенном месте', 'Убийство пешки без лицензии', 'Переход доски по диагонали на красный', 'Неуплата налога на слона', 'Шум ладьёй после отбоя', 'Оскорбление короля взглядом', 'Мусор на клетке e4'];
   const STUN = 5, MUT = { mv: 4, hit: 2 };                      // радиус 0.2 у Годжо; клетки мутанта
   let biting = false;                                          // разрез гробницы бьёт сквозь купол
@@ -110,7 +110,7 @@ window.Four = (() => {
   let net = null;                                             // сетевая партия: {p, host, spec}
   const isH = k => (S.humans || [S.human]).includes(k);
   const botsHere = () => !net || net.host;
-  let S = null, sel = -1, targets = [], aim = null, timer = 0, root = null, sheet = null, startSeason = 0, fineAt = -1;
+  let S = null, sel = -1, targets = [], aim = null, timer = 0, root = null, sheet = null, startSeason = 0, fineAt = -1, courtAt = 0;
   const $ = s => root.querySelector(s);
   const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
 
@@ -256,12 +256,15 @@ window.Four = (() => {
     if (S.dphase) return 'сначала закончи ход в домене';
     if (shut(k) || S.domain.some(a => CELLS.some(c => inField(a.i, c) && inField(k, c)))) return 'рядом уже есть домен';
     if (inCheck(S.b, o)) return 'сначала уйди из-под шаха';
-    if (ch === 'higuruma' && !courtTargets(o).length) return 'нужен враг в 4 клетках от короля со штрафом';
+    if (ch === 'higuruma' && !nearFoes(o).length) return 'в 4 клетках от короля нет фигур врага';
+    if (ch === 'higuruma' && !courtTargets(o).length) return 'сначала выпиши штраф тому, чья фигура рядом';
     return '';
   }
   function useUlt(o) {
     if (S.turn !== o || S.pick || ultWhy(o)) return;
-    if (S.chars[o] === 'higuruma') { if (isH(o)) return openSheet('court'); const t = pick(courtTargets(o)); return openCourt(o, t, rnd(S.fines[t].length)); }
+    if (S.chars[o] === 'higuruma') {
+      if (isH(o)) { sel = -1; aim = aim === 'court' ? null : 'court'; targets = aim ? courtCells(o) : []; if (aim) toast('Выбери фигуру врага рядом с королём'); return render(); }
+      const t = pick(courtTargets(o)); return openCourt(o, t, rnd(S.fines[t].length)); }
     const ch = S.chars[o], d = ownDomain(o), k = kingAt(S.b, o);
     sel = -1; targets = []; aim = null;
     if (d) {                                                  // 0.2: закрыть домен
@@ -285,17 +288,20 @@ window.Four = (() => {
     if (S && S.chars) S.chars.forEach((c, o) => { if (c === 'higuruma' && !sealed(o)) { FourNet.score(o); S.web.sc[o] = 10000; } });
   }
   const canFine = o => !!S.chars && S.chars[o] === 'higuruma' && !sealed(o) && !(S.fineCd[o] > 0) && S.alive[o] && !S.court;
-  function doFine(o, t, r) {
-    if (!canFine(o) || S.turn !== o || t === o || !S.alive[t] || !FINES[r] || S.fines[t].length >= 5) return;
-    S.fines[t].push(FINES[r]); S.fineCd[o] = COURT.fineCd + 1; FourNet.fine(t, COURT.fine);
-    say('🧾 ' + SIDE[t].name + ': штраф — ' + FINES[r]); mfx({ k: 'fine', i: CELLS[0], t }); pin(); save(); render();
+  const clean = text => FourNet.censor(String(text || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60)).out;
+  function doFine(o, t, text, sum) {
+    const why = clean(text), n = Math.round(+sum);
+    if (!canFine(o) || S.turn !== o || t === o || !S.alive[t] || !why || S.fines[t].length >= 5) return false;
+    if (!(n >= COURT.fineMin && n <= COURT.fineMax)) return false;
+    S.fines[t].push(why); S.fineCd[o] = COURT.fineCd + 1; FourNet.fine(t, n);
+    say('🧾 ' + SIDE[t].name + ': штраф −' + n + ' — ' + why); mfx({ k: 'fine', i: CELLS[0], t, n }); pin(); save(); render();
+    return true;
   }
   /* враг подходит под суд: есть штраф, его король на доске и не в куполе, а его фигура в 4 клетках от твоего короля */
-  function courtTargets(o) {
-    const k = kingAt(S.b, o); if (k == null) return [];
-    return [0, 1, 2, 3].filter(t => { if (t === o || !S.alive[t] || !(S.fines[t] || []).length) return false; const kt = kingAt(S.b, t);
-      return kt != null && !shut(kt) && CELLS.some(i => S.b[i] && S.b[i].o === t && near(k, i, COURT.reach)); });
-  }
+  const nearFoes = o => { const k = kingAt(S.b, o); return k == null ? [] : CELLS.filter(i => S.b[i] && S.b[i].o !== o && !shut(i) && near(k, i, COURT.reach)); };
+  const triable = t => { if (!S.alive[t] || !(S.fines[t] || []).length) return false; const kt = kingAt(S.b, t); return kt != null && !shut(kt); };
+  const courtCells = o => nearFoes(o).filter(i => triable(S.b[i].o));   // фигуры, по которым можно вызвать в суд их короля
+  const courtTargets = o => [...new Set(courtCells(o).map(i => S.b[i].o))];
   function openCourt(o, t, f) {
     if (S.turn !== o || ultWhy(o) || !courtTargets(o).includes(t) || !S.fines[t][f]) return;
     const kj = kingAt(S.b, o), kt = kingAt(S.b, t);
@@ -1571,7 +1577,7 @@ window.Four = (() => {
       if (!mv.length || (!eat.length && !check && Math.random() < .35)) { S.blocked = inShrine(o); return endTurn(); }
       const m = eat.length ? pick(eat) : pick(mv); return doMove(m[0], m[1]);
     }
-    if (canFine(o)) { const t = [0, 1, 2, 3].filter(e => e !== o && S.alive[e] && S.fines[e].length < 2); if (t.length && Math.random() < .5) doFine(o, pick(t), rnd(FINES.length)); }
+    if (canFine(o)) { const t = [0, 1, 2, 3].filter(e => e !== o && S.alive[e] && S.fines[e].length < 2); if (t.length && Math.random() < .5) doFine(o, pick(t), pick(FINES), 1 + rnd(COURT.fineMax)); }
     const blade = swordTargets(o); if (blade.length) { const worth = i => b[i].t === 'K' ? 99 : RULES.value[b[i].t]; return swing(o, blade.sort((x, y) => worth(y) - worth(x))[0]); }
     if (ownDomain(o) && ownDomain(o).k === 'gojo' && Math.random() < .12 && !ultWhy(o)) return useUlt(o);
     if (!ownDomain(o) && !ultWhy(o)) return useUlt(o);
@@ -1780,7 +1786,7 @@ window.Four = (() => {
     $('#fseason').textContent = SEASONS[sn].ic + ' ' + SEASONS[sn].n + ' · ' + (night ? '🌙 ночь' + (S.alive[S.human] && FourNet.sat(S.human) ? ' · 🛸 светит дрон' : '') : '☀️ день') + ' (ещё ' + left + ') · смена через ' + (RULES.seasonLen - S.ply % RULES.seasonLen);
     if (S.banner) { toast(S.banner); S.banner = null; }
     $('#falarm').classList.toggle('hidden', !S.missile);
-    $('#fstatus').textContent = S.over ? S.over : S.dive && mt ? 'Бум! Лететь дальше или остаться?' : mt ? (aim ? (aim === 'sword' ? 'Выбери фигуру для клинка' : aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && !['dt:fist', 'dt:culling', 'dt:frost'].includes(aim) ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('so:') ? 'Solar Guardian: куда прыгнуть' : aim.startsWith('ar:') ? 'Арена: выбери соседнюю клетку' : aim.startsWith('rm:') ? 'Remnant: где поставить клона' : aim.startsWith('in:') ? 'Infest: в кого залезть' : aim.startsWith('su:') ? 'Sunder: с кем обменяться' : aim.startsWith('mi:') ? 'Мина: куда поставить' : aim.startsWith('tp:') ? 'Tempest: где появится копия' : aim.startsWith('cx:') ? 'Chaotic Offering: где встанет голем' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
+    $('#fstatus').textContent = S.over ? S.over : S.dive && mt ? 'Бум! Лететь дальше или остаться?' : mt ? (aim ? (aim === 'court' ? 'Выбери фигуру врага рядом с королём' : aim === 'sword' ? 'Выбери фигуру для клинка' : aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && !['dt:fist', 'dt:culling', 'dt:frost'].includes(aim) ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('so:') ? 'Solar Guardian: куда прыгнуть' : aim.startsWith('ar:') ? 'Арена: выбери соседнюю клетку' : aim.startsWith('rm:') ? 'Remnant: где поставить клона' : aim.startsWith('in:') ? 'Infest: в кого залезть' : aim.startsWith('su:') ? 'Sunder: с кем обменяться' : aim.startsWith('mi:') ? 'Мина: куда поставить' : aim.startsWith('tp:') ? 'Tempest: где появится копия' : aim.startsWith('cx:') ? 'Chaotic Offering: где встанет голем' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
     const myC = S.contracts.filter(x => x.o === o), myM = S.miners.filter(x => x.o === o).length;
     const btn = (a, label, off, on) => '<button data-a="' + a + '"' + (off ? ' disabled' : '') + (on ? ' class="on"' : '') + '>' + label + '</button>';
     $('#fbar').innerHTML = ic('<div class="fres">🪙 ' + S.money[o] + ' · 💜 ' + S.cry[o] + ' · 💠 ' + S.mana[o] + '/' + RULES.manaMax + (myC.length ? ' · 🪂 через ' + myC.map(x => x.left).join(', ') : '') + '</div>' +
@@ -1790,7 +1796,7 @@ window.Four = (() => {
       btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('web', '📱 Интернет<small>⭐ ' + FourNet.score(o) + '</small>', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + (window.innerWidth >= 700 ? btn('view', isPc() ? '📱 Вид как на телефоне' : '🖥 Вид для компьютера', false) : '') + '</div>' +
       '<div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>' +
       invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + (S.dive && mt ? '<div class="fdive">' + btn('fly:go', '☄️ Лететь дальше', false) + btn('fly:stop', '✋ Остаться здесь', false) + '</div>' : '') +
-      '<div class="fver">версия 01.01 · 23</div>');
+      '<div class="fver">версия 01.01 · 25</div>');
     if (FourGhost.isGhost()) $('#fbar').innerHTML = ic(FourGhost.panel() + '<div class="fside"><div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>');
     applyView();
     renderSheet();
@@ -1881,11 +1887,12 @@ window.Four = (() => {
     if (sheet === 'steal') { const can = stealFrom(o);
       h = '<h3>🎭 Spell Steal</h3><p>Выбери короля. Украсть можно последнюю способность его цвета.</p>' + [0, 1, 2, 3].filter(k => k !== o && S.alive[k]).map(k => { const id = S.spells && S.spells[k], d = id && DOTA[id];
         return row('steal:' + k, '<img alt="" src="' + art(k, 'K') + '">', SIDE[k].name, !d ? 'ещё ничего не колдовали' : d.ic + ' ' + d.name + (can.includes(k) ? ' · ' + d.mana + ' маны' : ' · эта способность у тебя уже есть'), d ? d.ic : '—', !mt || !can.includes(k)); }).join(''); }
-    if (sheet === 'fine') h = '<h3>🧾 Выписать штраф</h3>' + (fineAt < 0 ? '<p>Кому? Штраф снимает ' + COURT.fine + ' порядочности. Ход не тратится.</p>' +
+    if (sheet === 'fine') h = '<h3>🧾 Выписать штраф</h3>' + (fineAt < 0 ? '<p>Кому? Ход не тратится.</p>' +
       [0, 1, 2, 3].filter(t => t !== o && S.alive[t]).map(t => row('fineT:' + t, '<img alt="" src="' + art(t, 'K') + '">', SIDE[t].name, 'штрафов на нём: ' + S.fines[t].length, '→', !mt || S.fines[t].length >= 5)).join('')
-      : '<p>За что?</p>' + FINES.map((f, r) => row('fineR:' + r, '🧾', f, '', '−' + COURT.fine, !mt)).join(''));
-    if (sheet === 'court') h = '<h3>⚖️ Кого судить?</h3><p>Выбери обвинение. Подойдут те, чья фигура в ' + COURT.reach + ' клетках от твоего короля.</p>' +
-      courtTargets(o).map(t => S.fines[t].map((f, n) => row('try:' + t + '_' + n, '<img alt="" src="' + art(t, 'K') + '">', SIDE[t].name, f, '⚖️', !mt)).join('')).join('');
+      : '<form class="fineform"><p>Кому: <b>' + SIDE[fineAt].name + '</b></p><label>За что?<input name="why" maxlength="60" autocomplete="off" placeholder="напиши причину"></label>' +
+        '<label>Сколько порядочности снять (' + COURT.fineMin + '–' + COURT.fineMax + ')<input name="sum" type="number" inputmode="numeric" min="' + COURT.fineMin + '" max="' + COURT.fineMax + '" step="1" value="50"></label><button class="frow" type="submit"><i>🧾</i><span><b>Выписать</b></span></button></form>');
+    if (sheet === 'court') h = '<h3>⚖️ В суд вызывается: ' + SIDE[courtAt].name + '</h3><p>Какое обвинение предъявить их королю?</p>' +
+      (S.fines[courtAt] || []).map((f, n) => row('try:' + courtAt + '_' + n, '<img alt="" src="' + art(courtAt, 'K') + '">', '<span data-noi18n>' + f + '</span>', '', '⚖️', !mt)).join('');
     if (sheet === 'debug') h = debugHtml();
     if (sheet === 'gmsg' || sheet === 'gcheck' || sheet === 'will') h = FourGhost.sheet(sheet);
     if (sheet === 'magic') h = '<h3>🧙 Лавка Мерлина</h3><p>Монет: ' + S.money[o] + '. Купленное появится под кнопками, колдовство тратит ход.</p>' +
@@ -1903,6 +1910,16 @@ window.Four = (() => {
     if (sheet === 'over') h = '<h3>' + S.over + '</h3><button class="frow' + (net && !net.host ? ' hidden' : '') + '" data-a="again"><i>⟲</i><span><b>Новая партия</b></span></button>' + (S.canGhost && !net ? '<button class="frow" data-a="ghost"><i>👻</i><span><b>Остаться призраком</b><small>смотреть, троллить и раздать наследство</small></span></button>' : '') + '<button class="frow" data-a="exit"><i>←</i><span><b>В главное меню</b></span></button>';
     if (sheet !== 'menu' && sheet !== 'over') h += '<button class="frow" data-a="close"><i>✕</i><span><b>Закрыть</b></span></button>';
     if (box.firstChild._h !== h) { box.firstChild._h = h; box.firstChild.innerHTML = ic(h); }   // не стираем поле ввода каждый ход бота
+    const fine = box.querySelector('.fineform');
+    if (fine) {
+      for (const f of fine.querySelectorAll('input')) f.onkeydown = e => { if (!/^F\d/.test(e.key)) e.stopPropagation(); };
+      fine.onsubmit = e => {
+        e.preventDefault(); const why = fine.elements.why.value, sum = +fine.elements.sum.value;
+        if (!clean(why)) return toast('Напиши причину штрафа.');
+        if (!(Number.isInteger(sum) && sum >= COURT.fineMin && sum <= COURT.fineMax)) return toast('Сумма — целое число от 1 до 200.');
+        sheet = null; renderSheet(); if (myTurn()) doFine(S.human, fineAt, why, sum);
+      };
+    }
     const form = box.querySelector('.gform');
     if (form) {
       const f = form.querySelector('input');
@@ -1943,7 +1960,6 @@ window.Four = (() => {
     if (S.dphase && /^(mob|mine|recall|dt|it|sp|wish|give|spin|elite|mana|buy|red|item|dbuy|steal)$/.test(k)) return toast('В домене можно только ходить королём.');
     if (k === 'fine') { if (!myTurn() || !canFine(o)) return; fineAt = -1; return openSheet('fine'); }
     if (k === 'fineT') { fineAt = +v; return renderSheet(); }
-    if (k === 'fineR') { sheet = null; renderSheet(); if (myTurn()) doFine(o, fineAt, +v); return; }
     if (k === 'try') { const [t, f] = v.split('_').map(Number); sheet = null; renderSheet(); if (myTurn()) openCourt(o, t, f); return; }
     if (k === 'sword') { if (!myTurn() || S.dphase) return; sel = -1; aim = aim === 'sword' ? null : 'sword'; targets = aim ? swordTargets(o) : []; if (aim && !targets.length) { aim = null; toast('Некуда применить.'); } return render(); }
     if (k === 'ghost') { if (!S.canGhost) return; S.canGhost = false; S.ghost = true; S.over = null; sheet = null; say('👻 ' + SIDE[o].name + ' теперь призрак'); return next(true); }
@@ -2028,10 +2044,11 @@ window.Four = (() => {
       if (a.startsWith('it:')) { useItem(a.slice(3), S.turn, i); save(); return render(); }
       if (a === 'mine') { toMine(S.turn, i); return endTurn(); }
       if (a === 'sword') return swing(S.turn, i);
+      if (a === 'court') { courtAt = S.b[i].o; render(); return openSheet('court'); }
       return cast(S.turn, a, i);
     }
     if (sel >= 0 && targets.includes(i)) return doMove(sel, i);
-    if (S.b[i] && S.b[i].o === S.human) { sel = i; targets = legalFrom(i); } else { sel = -1; targets = []; }
+    if (S.b[i] && S.b[i].o === S.human) { sel = i; targets = legalFrom(i); if (S.dphase && !targets.length) toast('Этой фигуре некуда шагнуть внутри купола.'); } else { sel = -1; targets = []; }
     render();
   }
   function open() {
@@ -2129,7 +2146,8 @@ window.Four = (() => {
     can: () => !(net && net.spec), who: () => net ? net.p : 1,
     send: d => { if (net) Party.sendPause(d); }, exit: () => act('exit')
   });
-  FourChar.init({ state: () => S, myTurn, SIDE, ULT, MUT, COURT, PLEAS, canFine, courtPending, sealed, CELLS, N, inField, view, art, ultWhy, inShrine, rc, at, valid, morphable, root: () => document.getElementById('four'), piece: i => S.b[i] });
+  FourChar.init({ state: () => S, myTurn, canGo: i => myTurn() && S.dphase && !!S.b[i] && S.b[i].o === S.turn && legalFrom(i).length > 0,
+    drag: (from, to) => { if (myTurn() && S.dphase && S.b[from] && S.b[from].o === S.turn && legalFrom(from).includes(to)) doMove(from, to); }, SIDE, ULT, MUT, COURT, PLEAS, canFine, courtPending, sealed, CELLS, N, inField, view, art, ultWhy, inShrine, rc, at, valid, morphable, root: () => document.getElementById('four'), piece: i => S.b[i] });
   init();
   return { open, state: () => S, newGame, rules: RULES, items: ITEMS, seasons: SEASONS, dota: DOTA };
 })();
