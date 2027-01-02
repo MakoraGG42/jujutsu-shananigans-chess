@@ -89,7 +89,9 @@ window.Four = (() => {
   ];
   const N = 14, KEY = 'spg-four-v4';
   const BASE = SIDE.map(s => ({ name: s.name, col: s.col, sp: s.sp }));
-  const ULT = { gojo: { every: 33, souls: 6, left: 5 }, sukuna: { every: 33, souls: 6, left: 5 }, mahito: { every: 36, souls: 8, left: 4 }, higuruma: { every: 40, souls: 4, left: 7 } };
+  const ULT = { gojo: { every: 33, souls: 6, left: 5 }, sukuna: { every: 33, souls: 6, left: 5 }, mahito: { every: 36, souls: 8, left: 4 }, higuruma: { every: 40, souls: 4, left: 7 }, yuta: { every: 20, souls: 6, left: 6 } };
+  const YUTA = { cd: 8, after: 4, fast: 3, range: 4, push: 3, seal: 5, swords: 3, every: 2 };
+  const TECH = { gojo: 'Бесконечность', sukuna: 'Разрез', mahito: 'Праздная трансфигурация', higuruma: 'Конфискация' };
   const COURT = { reach: 4, need: 3, perPoint: 5, swordCd: 4, fineMin: 1, fineMax: 200, fineCd: 3 };
   const PLEAS = ['Покорбить', 'Молчание', 'Отрицание'];
   const FINES = ['Конь припаркован в неположенном месте', 'Убийство пешки без лицензии', 'Переход доски по диагонали на красный', 'Неуплата налога на слона', 'Шум ладьёй после отбоя', 'Оскорбление короля взглядом', 'Мусор на клетке e4'];
@@ -110,7 +112,7 @@ window.Four = (() => {
   let net = null;                                             // сетевая партия: {p, host, spec}
   const isH = k => (S.humans || [S.human]).includes(k);
   const botsHere = () => !net || net.host;
-  let S = null, sel = -1, targets = [], aim = null, timer = 0, root = null, sheet = null, startSeason = 0, fineAt = -1, courtAt = 0;
+  let S = null, sel = -1, targets = [], aim = null, timer = 0, root = null, sheet = null, startSeason = 0, fineAt = -1, courtAt = 0, morphFor = null;
   const $ = s => root.querySelector(s);
   const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
 
@@ -215,7 +217,7 @@ window.Four = (() => {
     const four = v => [v, v, v, v];
     S = { id: Date.now(), human, humans: humans || [human], b, turn: 0, ply: 0, alive: four(true), money: four(RULES.money), cry: four(0), mana: four(RULES.mana), own: [[], [], [], []],
       contracts: [], miners: [], coins: [], crystals: [], missile: null, favor: four(10), flight: four(null), bank: [], flies: [], fresh: [],
-      start: startSeason, pick: { got: [null, null, null, null] }, chars: [null, null, null, null], ult: four(0), domain: [], dphase: false, cut: null, free: null, blocked: false, mfx: [], court: null, seal: four(0), sword: four(null), fines: [[], [], [], []], fineCd: four(0), piles: [], puddles: [], bees: [], lamps: [], rain: 0, bliz: 0, honey: 0, food: four(RULES.food), hn: four(0), starve: four(0), inv: [{}, {}, {}, {}], cd: [{}, {}, {}, {}], letters: [[], [], [], []], spells: four(null), stolen: four(null), fod: four(1), chan: [], golem: four(0), rise: null, mines: [], mn: four(null), trail: [], blast: null, souls: four(0), dota: [{}, {}, {}, {}], stock: null, fx: null, air: [], armed: null, bonds: [], arenas: [], solar: [], rem: [], dive: null, log: [], last: null, over: null };
+      start: startSeason, pick: { got: [null, null, null, null] }, chars: [null, null, null, null], ult: four(0), domain: [], dphase: false, cut: null, free: null, blocked: false, mfx: [], court: null, seal: four(0), sword: four(null), fines: [[], [], [], []], fineCd: four(0), yk: four(null), blades: [], blade: four(null), piles: [], puddles: [], bees: [], lamps: [], rain: 0, bliz: 0, honey: 0, food: four(RULES.food), hn: four(0), starve: four(0), inv: [{}, {}, {}, {}], cd: [{}, {}, {}, {}], letters: [[], [], [], []], spells: four(null), stolen: four(null), fod: four(1), chan: [], golem: four(0), rise: null, mines: [], mn: four(null), trail: [], blast: null, souls: four(0), dota: [{}, {}, {}, {}], stock: null, fx: null, air: [], armed: null, bonds: [], arenas: [], solar: [], rem: [], dive: null, log: [], last: null, over: null };
     restock(true);
     for (let i = 0; i < 4; i++) { spawn('coins'); }
     startOfSeason();
@@ -248,8 +250,9 @@ window.Four = (() => {
     if (sealed(o)) return 'техника отобрана';
     const u = ULT[ch], d = ownDomain(o), k = kingAt(S.b, o);
     if (ch === 'higuruma' && S.court) return 'суд уже идёт';
+    if (ch === 'yuta' && !d && yk(o).after > 0) return 'ульта ещё идёт';
     if (S.free != null) return 'сначала выбери фигуру';
-    if (d) return ch === 'sukuna' ? 'домен уже открыт' : ch === 'mahito' && d.left < u.left ? '0.2 только в первый ход домена' : '';
+    if (d) return ch === 'sukuna' || ch === 'yuta' ? 'домен уже открыт' : ch === 'mahito' && d.left < u.left ? '0.2 только в первый ход домена' : '';
     if (S.ult[o] < u.every) return 'заряд ' + S.ult[o] + '/' + u.every;
     if (S.souls[o] < u.souls) return 'нужно душ: ' + u.souls;
     if (k == null || S.b[k].frozen > 0) return 'король не может';
@@ -280,7 +283,8 @@ window.Four = (() => {
     S.souls[o] -= ULT[ch].souls; S.ult[o] = 0;
     S.domain.push({ o, i: k, left: ULT[ch].left, k: ch });
     S.cut = { id: S.id + ':' + S.ply + ':o' + o, k: 'open', o, ch };
-    say('🌌 ' + SIDE[o].name + ': расширение территории — ' + FourChar.ultName(ch));
+    say('🌌 ' + SIDE[o].name + ': расширение территории — ' + FourChar.ultName(ch)); FourNet.hype(o, 25);
+    if (ch === 'yuta') { yk(o).cd = 0; yk(o).after = 0; S.blade[o] = null; S.domain[S.domain.length - 1].t = 0; spawnBlades(o, 2); }
     endTurn();
   }
   /* ---------- Хигурума: штрафы, суд, клинок ---------- */
@@ -293,7 +297,7 @@ window.Four = (() => {
     const why = clean(text), n = Math.round(+sum);
     if (!canFine(o) || S.turn !== o || t === o || !S.alive[t] || !why || S.fines[t].length >= 5) return false;
     if (!(n >= COURT.fineMin && n <= COURT.fineMax)) return false;
-    S.fines[t].push(why); S.fineCd[o] = COURT.fineCd + 1; FourNet.fine(t, n);
+    S.fines[t].push(why); S.fineCd[o] = COURT.fineCd + 1; FourNet.fine(t, n); FourNet.hype(o, 6); FourNet.hype(t, 6);
     say('🧾 ' + SIDE[t].name + ': штраф −' + n + ' — ' + why); mfx({ k: 'fine', i: CELLS[0], t, n }); pin(); save(); render();
     return true;
   }
@@ -305,7 +309,7 @@ window.Four = (() => {
   function openCourt(o, t, f) {
     if (S.turn !== o || ultWhy(o) || !courtTargets(o).includes(t) || !S.fines[t][f]) return;
     const kj = kingAt(S.b, o), kt = kingAt(S.b, t);
-    S.souls[o] -= ULT.higuruma.souls; S.ult[o] = 0; sheet = null;
+    S.souls[o] -= ULT.higuruma.souls; S.ult[o] = 0; sheet = null; FourNet.hype(o, 25); FourNet.hype(t, 15);
     S.court = { o, t, left: ULT.higuruma.left, score: 0, fine: S.fines[t].splice(f, 1)[0], pick: [null, null], kj: { i: kj, p: S.b[kj] }, kt: { i: kt, p: S.b[kt] } };
     if (S.armed && (S.armed.i === kj || S.armed.i === kt)) S.armed = null;
     S.b[kj] = null; S.b[kt] = null;
@@ -339,7 +343,7 @@ window.Four = (() => {
     if (!win) return say('⚖️ Суд распался: приговора нет');
     const turns = COURT.perPoint * c.score;
     S.seal[c.t] = turns + (S.turn === c.t ? 1 : 0);
-    S.domain = S.domain.filter(a => a.o !== c.t);
+    S.domain = S.domain.filter(a => a.o !== c.t); tidy();
     S.sword[c.o] = { left: turns + (S.turn === c.o ? 1 : 0), cd: 0 };
     say('⚖️ Виновен! ' + SIDE[c.t].name + ': техника отобрана на ' + turns + ' ходов');
   }
@@ -354,10 +358,146 @@ window.Four = (() => {
     mfx({ k: 'sword', i }); say('🗡 ' + SIDE[o].name + ': клинок правосудия'); S.last = [i];
     kill(i, o, 'клинок правосудия'); endTurn();
   }
+  /* ---------- Юта: копирование и катаны ---------- */
+  const yk = o => { S.yk = S.yk || [null, null, null, null]; return S.yk[o] || (S.yk[o] = { got: [], last: null, sel: null, cd: YUTA.cd }); };
+  const isYuta = o => !!(S.chars && S.chars[o] === 'yuta');
+  const yutaDome = o => { const d = ownDomain(o); return d && d.k === 'yuta' ? d : null; };
+  const boosted = o => isYuta(o) && !sealed(o) && (!!yutaDome(o) || yk(o).after > 0);   // ульта: домен, а потом ещё несколько ходов без купола
+  const tech = o => (boosted(o) && yk(o).sel) || yk(o).last;
+  function learn(by, p) {                                     // убил фигуру чужого короля — запомнил его технику
+    if (by == null || by === p.o || !isYuta(by)) return;
+    const ch = S.chars[p.o]; if (!TECH[ch]) return;
+    const m = yk(by); m.last = m.sel = ch;
+    if (m.got.includes(ch)) return;
+    m.got.push(ch);
+    const k = kingAt(S.b, by); mfx({ k: 'learn', i: k == null ? CELLS[0] : k, o: by, ch });
+    say('💗 ' + SIDE[by].name + ': скопирована техника — ' + TECH[ch]);
+  }
+  function copyWhy(o) {
+    if (!isYuta(o)) return 'нет персонажа';
+    if (sealed(o)) return 'техника отобрана';
+    if (!tech(o)) return 'сначала убей фигуру чужого короля';
+    if (yk(o).cd > 0) return 'отдых ' + yk(o).cd;
+    if (S.free != null || courtPending(o)) return 'сейчас нельзя';
+    return '';
+  }
+  const spent = o => { FourNet.hype(o, 6); yk(o).cd = (boosted(o) ? YUTA.fast : YUTA.cd) + 1; };
+  const here = i => shut(i) === !!S.dphase;                    // на доске бьём по доске, в домене — по домену
+  const vacant = (j, t) => valid(...rc(j)) && !S.b[j] && !airAt(j) && shut(j) === shut(t);
+  function pullTo(from, t) {                                   // Синий: вплотную к тому, кто кастует
+    if (near(from, t, 1)) return t;
+    const [r, c] = rc(t), far = j => { const [y, x] = rc(j); return Math.hypot(y - r, x - c); };
+    const free = CELLS.filter(j => near(from, j, 1) && vacant(j, t)).sort((x, y) => far(x) - far(y));
+    return free.length ? free[0] : t;
+  }
+  function pushTo(from, t, max) {                              // отброс по прямой, пока свободно
+    const [r, c] = rc(from), [y, x] = rc(t), dr = Math.sign(y - r), dc = Math.sign(x - c);
+    let to = t;
+    if (dr || dc) for (let k = 1; k <= max; k++) { const a = y + dr * k, b = x + dc * k; if (!valid(a, b) || !vacant(at(a, b), t)) break; to = at(a, b); }
+    return to;
+  }
+  const copyDest = (m, from, t) => m === 'b' ? pullTo(from, t) : pushTo(from, t, m === 's' ? N : YUTA.push);
+  const safeShift = (o, t, to, dmg) => { const nb = S.b.slice(), p = nb[t]; nb[t] = null; if (p.hp > dmg) nb[to] = p; return !inCheck(nb, o); };
+  const copyTargets = (o, m, from) => CELLS.filter(t => enemy(o, t) && here(t) && !(isH(o) && hidden(t)) && near(from, t, m === 's' ? 1 : YUTA.range) && safeShift(o, t, copyDest(m, from, t), m === 's' ? 4 : 2));
+  const casters = (o, m) => CELLS.filter(i => { const p = S.b[i]; return p && p.o === o && here(i) && !(p.frozen > 0) && (m === 'm' ? p.t === 'P' : copyTargets(o, m, i).length > 0); });
+  function shove(t, to, dmg, o) {                              // сдвинуть и ранить
+    const p = S.b[t]; if (to !== t) { S.b[to] = p; S.b[t] = null; if (S.armed && S.armed.i === t) S.armed.i = to; p.sink = 0; collect(to, p.o); }
+    if (S.b[to] !== p) return;
+    biting = true; hurt(to, dmg, o); biting = false;
+  }
+  function copyHit(o, m, from, t) {
+    const need = m === 's' ? 'sukuna' : 'gojo';
+    if (S.turn !== o || copyWhy(o) || tech(o) !== need || !casters(o, m).includes(from) || !copyTargets(o, m, from).includes(t)) return;
+    const to = copyDest(m, from, t); spent(o); sel = -1; targets = []; aim = null; S.last = [from, to];
+    mfx({ k: m === 'b' ? 'blue' : m === 'r' ? 'red' : 'cleave', i: to });
+    say('💗 ' + SIDE[o].name + ': ' + (m === 'b' ? 'Синий' : m === 'r' ? 'Красный' : TECH.sukuna));
+    shove(t, to, m === 's' ? 4 : 2, o); endTurn();
+  }
+  function confiscate(o, t, n, why) {                          // отобрать технику на 5 ходов
+    S.seal[t] = Math.max(S.seal[t], YUTA.seal + (S.turn === t ? 1 : 0));
+    S.domain = S.domain.filter(a => a.o !== t); tidy(); if (isYuta(t)) yk(t).after = 0;
+    if (n) { FourNet.fine(t, n); mfx({ k: 'fine', i: CELLS[0], t, n }); say('🧾 ' + SIDE[t].name + ': штраф −' + n + ' — ' + why); }
+    say('⚖️ ' + SIDE[t].name + ': техника отобрана на ' + YUTA.seal + ' ходов'); pin();
+  }
+  function copyFine(o, t, text, sum) {
+    const why = clean(text), n = Math.round(+sum);
+    if (S.turn !== o || copyWhy(o) || tech(o) !== 'higuruma' || t === o || !S.alive[t] || !why || !(n >= COURT.fineMin && n <= COURT.fineMax)) return false;
+    spent(o); sheet = null; confiscate(o, t, n, why); endTurn();
+    return true;
+  }
+  /* ---- катаны: лежат в домене, берёт только хозяин, по одной ---- */
+  function tidy() {                                            // домен кончился — мечи пропадают
+    const live = o => (S.domain || []).some(a => a.o === o && a.k === 'yuta');
+    S.blades = (S.blades || []).filter(x => live(x.o));
+    S.blade = (S.blade || [null, null, null, null]).map((k, o) => live(o) ? k : null);
+  }
+  function spawnBlades(o, n) {
+    const d = yutaDome(o); if (!d) return;
+    S.blades = S.blades || [];
+    for (let k = 0; k < n && S.blades.length < YUTA.swords; k++) {
+      const free = CELLS.filter(i => inField(d.i, i) && !S.b[i] && !airAt(i) && !S.blades.some(x => x.i === i));
+      if (!free.length) return;
+      S.blades.push({ o, i: pick(free), k: pick(Object.keys(TECH)) });
+    }
+  }
+  function grab(i) {
+    const p = S.b[i], k = (S.blades || []).findIndex(x => x.i === i);
+    if (!p || k < 0 || S.blades[k].o !== p.o || (S.blade && S.blade[p.o])) return;
+    S.blade = S.blade || [null, null, null, null]; S.blade[p.o] = S.blades.splice(k, 1)[0].k;
+    say('🗡 ' + SIDE[p.o].name + ' подобрали катану: ' + TECH[S.blade[p.o]]);
+  }
+  const bladeFrom = (o, d) => { const k = kingAt(S.b, o); return k != null && inField(d.i, k) ? k : d.i; };
+  function bladeTargets(o) {
+    const d = yutaDome(o), kind = S.blade && S.blade[o]; if (!d || !kind || !S.dphase || S.turn !== o || courtPending(o)) return [];
+    return CELLS.filter(i => {
+      const p = S.b[i]; if (!p || !inField(d.i, i)) return false;
+      if (kind === 'higuruma') return p.o !== o;
+      if (kind === 'gojo') return enemy(o, i) && safeShift(o, i, pushTo(bladeFrom(o, d), i, YUTA.push), 2);
+      if (p.t === 'K') return false;
+      if (kind === 'mahito') return p.t !== 'G';
+      const nb = S.b.slice(); if (p.hp <= 2) nb[i] = null; return !inCheck(nb, o);
+    });
+  }
+  function useBlade(o, i) {                                    // i < 0 — приговор на себя
+    const d = yutaDome(o), kind = S.blade && S.blade[o]; if (!d || !kind || S.turn !== o || !S.dphase) return;
+    if (i < 0 ? kind !== 'higuruma' : !bladeTargets(o).includes(i)) return;
+    if (kind === 'mahito') { morphFor = { i, by: 'blade' }; FourChar.morphOpen(i); return render(); }
+    S.blade[o] = null; sel = -1; targets = []; aim = null; FourNet.hype(o, 8);
+    say('🗡 ' + SIDE[o].name + ': удар катаной — ' + TECH[kind]);
+    if (i < 0) { FourNet.score(o); S.web.sc[o] = 10000; say('⭐ ' + SIDE[o].name + ': порядочность максимальная'); return endTurn(); }
+    S.last = [i]; mfx({ k: 'sword', i });
+    if (kind === 'higuruma') confiscate(o, S.b[i].o);
+    else if (kind === 'gojo') shove(i, pushTo(bladeFrom(o, d), i, YUTA.push), 2, o);
+    else { biting = true; hurt(i, 2, o); biting = false; }
+    endTurn();
+  }
+  function botYuta(o) {                                        // true — бот сделал ход
+    if (!isYuta(o)) return false;
+    const val = i => S.b[i].t === 'K' ? 99 : RULES.value[S.b[i].t], best = a => a.sort((x, y) => val(y) - val(x))[0];
+    if (S.dphase && S.blade && S.blade[o]) {
+      const kind = S.blade[o], all = bladeTargets(o), foes = all.filter(i => S.b[i].o !== o);
+      if (foes.length) {
+        if (kind !== 'mahito') { useBlade(o, best(foes)); return true; }
+        const big = foes.filter(i => S.b[i].t !== 'P'); if (big.length) { S.blade[o] = null; reshape(best(big), 'P'); return true; }
+      }
+      if (kind === 'higuruma') { useBlade(o, -1); return true; }
+    }
+    if (S.dphase) { const m = allLegal(o).filter(x => !(S.blade && S.blade[o]) && (S.blades || []).some(b => b.o === o && b.i === x[1])); if (m.length && !inCheck(S.b, o)) { doMove(m[0][0], m[0][1]); return true; } }
+    if (copyWhy(o) || inCheck(S.b, o)) return false;
+    const t = tech(o);
+    if (t === 'higuruma') { const f = [0, 1, 2, 3].filter(e => e !== o && S.alive[e] && !sealed(e)); return f.length > 0 && Math.random() < .5 && copyFine(o, pick(f), pick(FINES), 1 + rnd(COURT.fineMax)); }
+    if (t === 'mahito') { const p = casters(o, 'm').filter(i => !S.b[i].mv); if (!p.length || Math.random() < .6) return false; spent(o); const [r, c] = DIR[o]; reshape(pick(p), 'P', [[r, c], [2 * r, 2 * c], [r + c, c + r], [r - c, c - r]], [[r + c, c + r], [r - c, c - r]]); return true; }
+    const m = t === 'sukuna' ? 's' : 'r', from = casters(o, m); if (!from.length) return false;
+    let shot = null; for (const a of from) for (const b of copyTargets(o, m, a)) if (!shot || val(b) > val(shot[1])) shot = [a, b];
+    copyHit(o, m, shot[0], shot[1]); return true;
+  }
   /* ---------- превращения Махито ---------- */
-  const morphable = i => { const p = S.b[i], o = S.turn; if (!p || p.t === 'K' || p.t === 'G' || !myTurn()) return false; if (S.free === o) return true; return !!S.dphase && kindAt(i) === 'mahito' && S.domain[dom(i)].o === o; };
+  const morphable = i => { const p = S.b[i], o = S.turn; if (!p || p.t === 'K' || p.t === 'G' || !myTurn()) return false; if (S.free === o) return true; if (morphFor && morphFor.i === i) return morphFor.by === 'blade' ? bladeTargets(o).includes(i) : !copyWhy(o) && tech(o) === 'mahito' && casters(o, 'm').includes(i); return !!S.dphase && kindAt(i) === 'mahito' && S.domain[dom(i)].o === o; };
   function morph(i, t, mv, hit) {
-    if (morphable(i)) reshape(i, t, mv, hit);
+    if (!morphable(i)) return;
+    const f = morphFor && morphFor.i === i ? morphFor : null; morphFor = null;
+    if (f && f.by === 'blade') S.blade[S.turn] = null; else if (f) { if (!mv) return; spent(S.turn); }
+    reshape(i, t, mv, hit);
   }
   function reshape(i, t, mv, hit) {
     const p = S.b[i], o = S.turn, was = p.t;
@@ -426,7 +566,7 @@ window.Four = (() => {
   function eliminate(o, why) {
     if (!S.alive[o]) return;
     S.alive[o] = false;
-    if (S.domain) S.domain = S.domain.filter(a => a.o !== o);
+    if (S.domain) { S.domain = S.domain.filter(a => a.o !== o); tidy(); }
     if (courtRole(o) >= 0) { const c = S.court; S.court = null; returnKing(o === c.o ? c.kt : c.kj); }
     const hosts = [];
     for (const h of everyone()) if (h.guest && h.guest.o === o) h.guest = null;
@@ -458,14 +598,14 @@ window.Four = (() => {
   function kill(i, by, why) {
     const p = S.b[i]; if (!p || (shut(i) && !S.dphase && !biting)) return;      // купол не пробить снаружи
     if (p.guest && p.guest.o !== p.o) by = p.guest.o;           // убийство носителя засчитывается тому, кто внутри
-    S.b[i] = null; bury(p); manaBreak(by, p);
+    S.b[i] = null; bury(p); manaBreak(by, p); learn(by, p);
     release(p, i);
     if (by != null && by !== p.o) { S.money[by] += RULES.value[p.t]; soul(by, i); FourNet.killed(by); }      // одно убийство — одна душа
     unbond(p, by);
     if (p.t === 'K') eliminate(p.o, why || 'король убит');
   }
   function hurt(i, n, by) {
-    const p = S.b[i]; if (!p || p.t === 'K' || !n || shut(i)) return;
+    const p = S.b[i]; if (!p || p.t === 'K' || !n || (shut(i) && !biting)) return;
     p.hp -= n; boom(i, '-' + n);
     const q = partner(p); if (q) rawHurt(q, n, by);            // связка: второй получает столько же
     if (S.b[i] === p && p.hp <= 0) kill(i, by);
@@ -481,7 +621,7 @@ window.Four = (() => {
   }
   function airKill(a, by) {
     if (a.p.guest && a.p.guest.o !== a.p.o) by = a.p.guest.o;
-    S.air.splice(S.air.indexOf(a), 1); bury(a.p); manaBreak(by, a.p); release(a.p, a.i);
+    S.air.splice(S.air.indexOf(a), 1); learn(by, a.p); bury(a.p); manaBreak(by, a.p); release(a.p, a.i);
     if (by != null && by !== a.p.o) { S.money[by] += RULES.value[a.p.t]; soul(by, a.i); FourNet.killed(by); }
     unbond(a.p, by);
   }
@@ -627,14 +767,14 @@ window.Four = (() => {
     const p = S.b[from], cap = S.b[to];
     if (cap) { reserved = to; kill(to, p.o, SIDE[p.o].name + ' взяли короля'); reserved = -1; }
     if (S.b[from] !== p) { S.last = [from, to]; return endTurn(); }
-    S.b[to] = p; S.b[from] = null; if (S.armed && S.armed.i === from) S.armed.i = to; p.sink = 0; collect(to, p.o);
+    S.b[to] = p; S.b[from] = null; if (S.armed && S.armed.i === from) S.armed.i = to; p.sink = 0; collect(to, p.o); grab(to);
     if (S.b[to] === p && p.t === 'P' && promo(p.o, ...rc(to))) { p.t = 'Q'; p.hp = RULES.hp.Q; say('👑 ' + SIDE[p.o].name + ': пешка стала ферзём'); }
     S.last = [from, to]; endTurn();
   }
   const zone = (i, big) => { if (!big) return [i]; const [r, c] = rc(i), out = []; for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) if (valid(y, x)) out.push(at(y, x)); return out; };
   function cast(o, id, target) {
     const s = SPELLS[id]; if (S.mana[o] < s.mana || hungry(o)) return;
-    S.mana[o] -= s.mana; say(s.ic + ' ' + SIDE[o].name + ': ' + s.name);
+    S.mana[o] -= s.mana; say(s.ic + ' ' + SIDE[o].name + ': ' + s.name); FourNet.hype(o, 5);
     let by = o;
     if (!s.area && s.el !== 'heal') { const g = guard(o, target); target = g.i; by = g.by; }
     for (const i of target < 0 ? [] : zone(target, s.area)) {
@@ -692,7 +832,14 @@ window.Four = (() => {
     const sw = S.sword && S.sword[o]; if (sw) { if (sw.cd > 0) sw.cd--; if (--sw.left <= 0) { S.sword[o] = null; say('⚖️ ' + SIDE[o].name + ': клинок правосудия погас'); } }
     pin();
     shrineCuts(o);
+    if (isYuta(o) && !sealed(o) && yk(o).cd > 0) yk(o).cd--;
+    const wasDome = !!yutaDome(o); if (!wasDome && isYuta(o) && yk(o).after > 0) yk(o).after--;
     if (S.domain) S.domain = S.domain.filter(a => (a.o !== o || --a.left > 0) && S.alive[a.o]);
+    if (wasDome && !yutaDome(o) && S.alive[o] && !sealed(o)) {
+      yk(o).after = YUTA.after; const k = kingAt(S.b, o); if (k != null) mfx({ k: 'aura', i: k });
+      say('💗 ' + SIDE[o].name + ': купол спал, ульта идёт ещё ' + YUTA.after + ' хода');
+    }
+    tidy(); const yd = yutaDome(o); if (yd && ++yd.t % YUTA.every === 0) spawnBlades(o, 1);
     if (!S.alive[o]) return;
     for (const h of everyone()) if (h.guest && h.guest.o === o) h.guest.hp = Math.min(RULES.hp[h.guest.t], h.guest.hp + 1);   // Infest лечит сидящего
     for (const a of S.air.filter(a => a.by === o)) if (--a.left <= 0) land(a);
@@ -713,7 +860,7 @@ window.Four = (() => {
     for (const m of S.miners) if (m.o === o) { m.t++; if (m.t % RULES.coinEvery === 0) S.money[o]++; if (m.t % RULES.crystalEvery === 0) S.cry[o]++; }
     for (const c of S.contracts.slice()) if (c.o === o && --c.left <= 0) { if (drop(o, c.t)) S.contracts.splice(S.contracts.indexOf(c), 1); else c.left = 1; }
     if (S.flight[o] && --S.flight[o].left <= 0) henson(o);
-    FourNet.turnEnd(o);
+    FourNet.turnEnd(o); pin();
   }
   function shrineCuts(o) {                                    // гробница: фигуры хозяина хода режет на 1; в блоке — на половину
     const block = !!S.blocked; S.blocked = false;
@@ -741,7 +888,7 @@ window.Four = (() => {
     }
   }
   function endTurn() {
-    sel = -1; targets = []; aim = null; S.dive = null;
+    morphFor = null; sel = -1; targets = []; aim = null; S.dive = null;
     if (!S.dphase && !S.over && inDomain(S.turn)) {        // ход на доске сделан — теперь ход внутри домена
       S.dphase = true; settle(); save(); render(); botLater(); return;
     }
@@ -1567,6 +1714,7 @@ window.Four = (() => {
     const o = S.turn, b = S.b;
     if (S.dphase) {                                           // ход бота внутри домена: берёт, если может; в гробнице иногда блокирует
       if (courtPending(o)) return plead(o, rnd(3));
+      if (botYuta(o)) return;
       const mine = ownDomain(o);
       if (mine && mine.k === 'mahito' && Math.random() < .6) {
         const inside = CELLS.filter(i => inField(mine.i, i) && b[i] && b[i].t !== 'K' && b[i].t !== 'G');
@@ -1577,6 +1725,7 @@ window.Four = (() => {
       if (!mv.length || (!eat.length && !check && Math.random() < .35)) { S.blocked = inShrine(o); return endTurn(); }
       const m = eat.length ? pick(eat) : pick(mv); return doMove(m[0], m[1]);
     }
+    if (botYuta(o)) return;
     if (canFine(o)) { const t = [0, 1, 2, 3].filter(e => e !== o && S.alive[e] && S.fines[e].length < 2); if (t.length && Math.random() < .5) doFine(o, pick(t), pick(FINES), 1 + rnd(COURT.fineMax)); }
     const blade = swordTargets(o); if (blade.length) { const worth = i => b[i].t === 'K' ? 99 : RULES.value[b[i].t]; return swing(o, blade.sort((x, y) => worth(y) - worth(x))[0]); }
     if (ownDomain(o) && ownDomain(o).k === 'gojo' && Math.random() < .12 && !ultWhy(o)) return useUlt(o);
@@ -1674,7 +1823,7 @@ window.Four = (() => {
   }
   function casino() {
     const o = S.human; if (S.money[o] < RULES.casino) return toast('Нужно ' + RULES.casino + ' монеты.');
-    S.money[o] -= RULES.casino;
+    S.money[o] -= RULES.casino; FourNet.hype(o, 6);
     const x = Math.random(); let t;
     if (x < .3) t = '💨 Пусто';
     else if (x < .55) { S.money[o] += 5; t = '🪙 +5 монет'; }
@@ -1721,7 +1870,7 @@ window.Four = (() => {
     if (!S || root.classList.contains('hidden')) return;
     applySides(); pin();
     const o = S.human, mt = myTurn(), danger = S.missile ? S.missile.cells : [];
-    $('#fplayers').innerHTML = SIDE.map((s, k) => '<div class="fp' + (S.turn === k && !S.over ? ' on' : '') + (S.alive[k] ? '' : ' dead') + '" style="--c:' + s.col + '"><b>' + (k === o && !(net && net.spec) ? 'Ты' : isH(k) ? '👤' : '🤖') + ' · ' + s.name + '</b><span>' + ic('<i class="bsoul"></i>' + S.souls[k] + ' 🪙' + S.money[k] + ' 💜' + S.cry[k]) + '</span></div>').join('');
+    $('#fplayers').innerHTML = SIDE.map((s, k) => '<div class="fp' + (boosted(k) ? ' yon' : '') + (S.turn === k && !S.over ? ' on' : '') + (S.alive[k] ? '' : ' dead') + '" style="--c:' + s.col + '"><b>' + (k === o && !(net && net.spec) ? 'Ты' : isH(k) ? '👤' : '🤖') + ' · ' + s.name + '</b><span>' + ic('<i class="bsoul"></i>' + S.souls[k] + ' 🪙' + S.money[k] + ' 💜' + S.cry[k]) + '</span></div>').join('');
     let h = '';
     for (const i of CELLS) {
       const [r, c] = rc(i), [vr, vc] = view(i), p = S.b[i];
@@ -1755,6 +1904,10 @@ window.Four = (() => {
         if (p.boots) in_ += '<img class="boot" alt="" src="png/shop/boots.png">';
         in_ += '<img class="fpc' + (S.dropped === i ? ' chute' : '') + (p.frozen && !p.stun && !p.root ? ' ice' : '') + '" alt="" draggable="false" src="' + art(p.o, p.t) + '">';
         if (p.t !== 'K' && p.hp < RULES.hp[p.t]) in_ += '<u><i style="width:' + p.hp / RULES.hp[p.t] * 100 + '%"></i></u>';
+        if (boosted(p.o)) {                                // Юта в ульте: аура на всех фигурах, у короля катаны и значок техники
+          cls += ' yaura';
+          if (p.t === 'K') in_ += '<span class="yhalo"><i></i><i></i><i></i></span>' + (tech(p.o) ? '<b class="ytech">' + { gojo: '♾️', sukuna: '🔪', mahito: '✋', higuruma: '⚖️' }[tech(p.o)] + '</b>' : '');
+        }
         if (p.shield > 0) cls += ' shield';
         if (veil.has(i)) cls += ' acthide';
         if (p.root && p.frozen) in_ += '<i class="frost"></i>';
@@ -1786,7 +1939,7 @@ window.Four = (() => {
     $('#fseason').textContent = SEASONS[sn].ic + ' ' + SEASONS[sn].n + ' · ' + (night ? '🌙 ночь' + (S.alive[S.human] && FourNet.sat(S.human) ? ' · 🛸 светит дрон' : '') : '☀️ день') + ' (ещё ' + left + ') · смена через ' + (RULES.seasonLen - S.ply % RULES.seasonLen);
     if (S.banner) { toast(S.banner); S.banner = null; }
     $('#falarm').classList.toggle('hidden', !S.missile);
-    $('#fstatus').textContent = S.over ? S.over : S.dive && mt ? 'Бум! Лететь дальше или остаться?' : mt ? (aim ? (aim === 'court' ? 'Выбери фигуру врага рядом с королём' : aim === 'sword' ? 'Выбери фигуру для клинка' : aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && !['dt:fist', 'dt:culling', 'dt:frost'].includes(aim) ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('so:') ? 'Solar Guardian: куда прыгнуть' : aim.startsWith('ar:') ? 'Арена: выбери соседнюю клетку' : aim.startsWith('rm:') ? 'Remnant: где поставить клона' : aim.startsWith('in:') ? 'Infest: в кого залезть' : aim.startsWith('su:') ? 'Sunder: с кем обменяться' : aim.startsWith('mi:') ? 'Мина: куда поставить' : aim.startsWith('tp:') ? 'Tempest: где появится копия' : aim.startsWith('cx:') ? 'Chaotic Offering: где встанет голем' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
+    $('#fstatus').textContent = S.over ? S.over : S.dive && mt ? 'Бум! Лететь дальше или остаться?' : mt ? (aim ? (aim === 'court' ? 'Выбери фигуру врага рядом с королём' : aim === 'sword' ? 'Выбери фигуру для клинка' : aim === 'ym' ? 'Копирование: выбери свою пешку' : aim === 'blade' ? 'Выбери цель для катаны' : aim.startsWith('yt:') ? 'Копирование: выбери цель' : aim[0] === 'y' ? 'Копирование: выбери, кто кастует' : aim.startsWith('red:') ? 'Выбери, где поставить фигуру' : aim.startsWith('dt:') ? DOTA[aim.slice(3)].name + (DOTA[aim.slice(3)].skill && !['dt:fist', 'dt:culling', 'dt:frost'].includes(aim) ? ': выбери, кто кастует' : ': выбери фигуру') : aim.startsWith('bl:') ? 'Блинк: выбери, куда прыгнуть' : aim.startsWith('hk:') ? 'Хук: прицелься и отпусти' : aim.startsWith('ch:') ? 'Разгон: выбери, в кого врезаться' : aim.startsWith('bd:') ? 'Цепь: выбери вторую фигуру' : aim.startsWith('so:') ? 'Solar Guardian: куда прыгнуть' : aim.startsWith('ar:') ? 'Арена: выбери соседнюю клетку' : aim.startsWith('rm:') ? 'Remnant: где поставить клона' : aim.startsWith('in:') ? 'Infest: в кого залезть' : aim.startsWith('su:') ? 'Sunder: с кем обменяться' : aim.startsWith('mi:') ? 'Мина: куда поставить' : aim.startsWith('tp:') ? 'Tempest: где появится копия' : aim.startsWith('cx:') ? 'Chaotic Offering: где встанет голем' : aim.startsWith('it:') ? ITEMS[aim.slice(3)].name + ': выбери клетку' : aim === 'mine' ? 'Выбери пешку для шахты' : SPELLS[aim].area ? SPELLS[aim].name + ': выбери центр 3×3' : SPELLS[aim].name + ': выбери цель') : hungry(o) ? '🍗 Король голодает! Покорми его' : inCheck(S.b, o) ? '⚠ Твой ход — шах!' : 'Твой ход') : 'Ходят ' + SIDE[S.turn].name.toLowerCase() + '…';
     const myC = S.contracts.filter(x => x.o === o), myM = S.miners.filter(x => x.o === o).length;
     const btn = (a, label, off, on) => '<button data-a="' + a + '"' + (off ? ' disabled' : '') + (on ? ' class="on"' : '') + '>' + label + '</button>';
     $('#fbar').innerHTML = ic('<div class="fres">🪙 ' + S.money[o] + ' · 💜 ' + S.cry[o] + ' · 💠 ' + S.mana[o] + '/' + RULES.manaMax + (myC.length ? ' · 🪂 через ' + myC.map(x => x.left).join(', ') : '') + '</div>' +
@@ -1796,7 +1949,7 @@ window.Four = (() => {
       btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('web', '📱 Интернет<small>⭐ ' + FourNet.score(o) + '</small>', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + (window.innerWidth >= 700 ? btn('view', isPc() ? '📱 Вид как на телефоне' : '🖥 Вид для компьютера', false) : '') + '</div>' +
       '<div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>' +
       invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + (S.dive && mt ? '<div class="fdive">' + btn('fly:go', '☄️ Лететь дальше', false) + btn('fly:stop', '✋ Остаться здесь', false) + '</div>' : '') +
-      '<div class="fver">версия 01.01 · 25</div>');
+      '<div class="fver">версия 02.01 · 31</div>');
     if (FourGhost.isGhost()) $('#fbar').innerHTML = ic(FourGhost.panel() + '<div class="fside"><div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>');
     applyView();
     renderSheet();
@@ -1891,6 +2044,10 @@ window.Four = (() => {
       [0, 1, 2, 3].filter(t => t !== o && S.alive[t]).map(t => row('fineT:' + t, '<img alt="" src="' + art(t, 'K') + '">', SIDE[t].name, 'штрафов на нём: ' + S.fines[t].length, '→', !mt || S.fines[t].length >= 5)).join('')
       : '<form class="fineform"><p>Кому: <b>' + SIDE[fineAt].name + '</b></p><label>За что?<input name="why" maxlength="60" autocomplete="off" placeholder="напиши причину"></label>' +
         '<label>Сколько порядочности снять (' + COURT.fineMin + '–' + COURT.fineMax + ')<input name="sum" type="number" inputmode="numeric" min="' + COURT.fineMin + '" max="' + COURT.fineMax + '" step="1" value="50"></label><button class="frow" type="submit"><i>🧾</i><span><b>Выписать</b></span></button></form>');
+    if (sheet === 'yfine') h = '<h3>⚖️ Конфискация</h3>' + (fineAt < 0 ? '<p>У кого отобрать технику на ' + YUTA.seal + ' ходов? Тратит ход.</p>' +
+      [0, 1, 2, 3].filter(t => t !== o && S.alive[t]).map(t => row('fineT:' + t, '<img alt="" src="' + art(t, 'K') + '">', SIDE[t].name, 'штраф и конфискация', '→', !mt)).join('')
+      : '<form class="fineform"><p>Кому: <b>' + SIDE[fineAt].name + '</b></p><label>За что?<input name="why" maxlength="60" autocomplete="off" placeholder="напиши причину"></label>' +
+        '<label>Сколько порядочности снять (' + COURT.fineMin + '–' + COURT.fineMax + ')<input name="sum" type="number" inputmode="numeric" min="' + COURT.fineMin + '" max="' + COURT.fineMax + '" step="1" value="50"></label><button class="frow" type="submit"><i>🧾</i><span><b>Конфисковать и оштрафовать</b></span></button></form>');
     if (sheet === 'court') h = '<h3>⚖️ В суд вызывается: ' + SIDE[courtAt].name + '</h3><p>Какое обвинение предъявить их королю?</p>' +
       (S.fines[courtAt] || []).map((f, n) => row('try:' + courtAt + '_' + n, '<img alt="" src="' + art(courtAt, 'K') + '">', '<span data-noi18n>' + f + '</span>', '', '⚖️', !mt)).join('');
     if (sheet === 'debug') h = debugHtml();
@@ -1917,7 +2074,7 @@ window.Four = (() => {
         e.preventDefault(); const why = fine.elements.why.value, sum = +fine.elements.sum.value;
         if (!clean(why)) return toast('Напиши причину штрафа.');
         if (!(Number.isInteger(sum) && sum >= COURT.fineMin && sum <= COURT.fineMax)) return toast('Сумма — целое число от 1 до 200.');
-        sheet = null; renderSheet(); if (myTurn()) doFine(S.human, fineAt, why, sum);
+        const yuta = sheet === 'yfine'; sheet = null; renderSheet(); if (myTurn()) (yuta ? copyFine : doFine)(S.human, fineAt, why, sum);
       };
     }
     const form = box.querySelector('.gform');
@@ -1960,6 +2117,13 @@ window.Four = (() => {
     if (S.dphase && /^(mob|mine|recall|dt|it|sp|wish|give|spin|elite|mana|buy|red|item|dbuy|steal)$/.test(k)) return toast('В домене можно только ходить королём.');
     if (k === 'fine') { if (!myTurn() || !canFine(o)) return; fineAt = -1; return openSheet('fine'); }
     if (k === 'fineT') { fineAt = +v; return renderSheet(); }
+    if (k === 'yk') { if (!myTurn() || !boosted(o) || !yk(o).got.includes(v)) return; yk(o).sel = v; sel = -1; aim = null; targets = []; morphFor = null; save(); return render(); }
+    if (k === 'copy') {
+      if (!myTurn() || S.dive) return; if (copyWhy(o)) return toast('Копирование: ' + copyWhy(o));
+      if (v === 'h') { fineAt = -1; return openSheet('yfine'); }
+      sel = -1; aim = aim === 'y' + v ? null : 'y' + v; targets = aim ? casters(o, v) : []; if (aim && !targets.length) { aim = null; toast('Некуда применить.'); } return render();
+    }
+    if (k === 'blade') { if (!myTurn()) return; if (v === 'self') return useBlade(o, -1); sel = -1; aim = aim === 'blade' ? null : 'blade'; targets = aim ? bladeTargets(o) : []; if (aim && !targets.length) { aim = null; toast('Некуда применить.'); } return render(); }
     if (k === 'try') { const [t, f] = v.split('_').map(Number); sheet = null; renderSheet(); if (myTurn()) openCourt(o, t, f); return; }
     if (k === 'sword') { if (!myTurn() || S.dphase) return; sel = -1; aim = aim === 'sword' ? null : 'sword'; targets = aim ? swordTargets(o) : []; if (aim && !targets.length) { aim = null; toast('Некуда применить.'); } return render(); }
     if (k === 'ghost') { if (!S.canGhost) return; S.canGhost = false; S.ghost = true; S.over = null; sheet = null; say('👻 ' + SIDE[o].name + ' теперь призрак'); return next(true); }
@@ -2016,6 +2180,10 @@ window.Four = (() => {
     if (aim) {
       const a = aim, ok = targets.includes(i); aim = null; targets = [];
       if (!ok) return render();
+      if (a === 'yb' || a === 'yr' || a === 'ys') { aim = 'yt:' + a[1] + ':' + i; targets = copyTargets(S.turn, a[1], i); return render(); }
+      if (a.startsWith('yt:')) { const [, m, from] = a.split(':'); return copyHit(S.turn, m, +from, i); }
+      if (a === 'ym') { morphFor = { i, by: 'copy' }; FourChar.morphOpen(i, true); return render(); }
+      if (a === 'blade') return useBlade(S.turn, i);
       if (a === 'dt:blink') { aim = 'bl:' + i; targets = blinkTo(i); return render(); }
       if (a.startsWith('bl:')) return useDota('blink', S.turn, +a.slice(3), i);
       if (a === 'dt:hook') { aim = 'hk:' + i; const [dr, dc] = DIR[S.b[i].o]; hookDir = [dr, dc]; return render(); }
@@ -2146,7 +2314,7 @@ window.Four = (() => {
     can: () => !(net && net.spec), who: () => net ? net.p : 1,
     send: d => { if (net) Party.sendPause(d); }, exit: () => act('exit')
   });
-  FourChar.init({ state: () => S, myTurn, canGo: i => myTurn() && S.dphase && !!S.b[i] && S.b[i].o === S.turn && legalFrom(i).length > 0,
+  FourChar.init({ state: () => S, myTurn, boosted, copyWhy, tech, yk, TECH, canGo: i => myTurn() && S.dphase && !!S.b[i] && S.b[i].o === S.turn && legalFrom(i).length > 0,
     drag: (from, to) => { if (myTurn() && S.dphase && S.b[from] && S.b[from].o === S.turn && legalFrom(from).includes(to)) doMove(from, to); }, SIDE, ULT, MUT, COURT, PLEAS, canFine, courtPending, sealed, CELLS, N, inField, view, art, ultWhy, inShrine, rc, at, valid, morphable, root: () => document.getElementById('four'), piece: i => S.b[i] });
   init();
   return { open, state: () => S, newGame, rules: RULES, items: ITEMS, seasons: SEASONS, dota: DOTA };

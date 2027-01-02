@@ -15,7 +15,10 @@ window.FourChar = (() => {
   ,
     higuruma: { name: 'Хигурума', ult: 'Смертный приговор', passive: 'Порядочность 10000', about: 'Порядочность всегда 10000, и ты можешь выписывать штрафы: причина и сумма от 1 до 200 — твои.', title: 'DEADLY SENTENCING', sound: 'domain_higuruma.mp3',
       note: 'Раз в 40 своих ходов за 4 души: выбери фигуру оштрафованного врага в 4 клетках от своего короля — и ты с королём её цвета уходите в зал суда. Каждый раунд оба тайно отвечают. Совпало — очко, оба «Покорбить» — сразу 3. Набери 3 за 7 раундов: враг на 15 ходов без техники, а ты с клинком правосудия.',
-      looks: [look('Оранжевые', '#ffb12a', 'h0')] }
+      looks: [look('Оранжевые', '#ffb12a', 'h0')] },
+    yuta: { name: 'Юта', ult: 'Authentic Mutual Love', passive: 'Копия', about: 'Первое убийство фигуры чужого короля открывает его технику для «Копирования».', title: 'AUTHENTIC MUTUAL LOVE', sound: 'domain_yuta.mp3',
+      note: 'Раз в 20 своих ходов за 6 душ: ульта на 10 ходов — сначала домен на 6, потом ещё 4 без купола. В домене ходят все и лежат катаны с техниками королей: берёт только Юта, по одной. «Копирование» отдыхает 8 ходов, ульта сбрасывает отдых и снижает его до 3, а технику можно выбирать самому.',
+      looks: [look('Розовые', '#ff7ac6', 'y0')] }
   };
   const PIECES = { P: 'Пешка', N: 'Конь', B: 'Слон', R: 'Ладья', Q: 'Ферзь' };
   let A = null, chosen = null, waiting = false, armed = 0, mp = null, mm = false;
@@ -25,18 +28,39 @@ window.FourChar = (() => {
   /* ---- панель ульты ---- */
   function ultButton() {
     const S = A.state(), o = S.human, ch = S.chars[o], c = CHARS[ch], open = (S.domain || []).some(a => a.o === o), why = A.ultWhy(o), off = !A.myTurn() || !!why;
-    const close = open && ch !== 'sukuna', label = close ? (Date.now() < armed ? 'Нажми ещё раз' : '0.2 домейн') : c.ult;
+    const close = open && ch !== 'sukuna' && ch !== 'yuta', label = close ? (Date.now() < armed ? 'Нажми ещё раз' : '0.2 домейн') : c.ult;
     return '<button class="ultb ' + ch + (off ? '' : ' ready') + (close ? ' close' : '') + '" style="--c:' + A.SIDE[o].col + '" data-a="ult"' + (off ? ' disabled' : '') + '><i style="height:' + Math.round(S.ult[o] / A.ULT[ch].every * 100) + '%"></i><b>' + label + '</b></button>';
   }
   function panel() {
     const S = A.state(), c = mine(); if (!c || !S.alive[S.human]) return '';
     const o = S.human, ch = S.chars[o], u = A.ULT[ch], d = (S.domain || []).find(a => a.o === o), why = A.ultWhy(o), lost = A.sealed(o), court = S.court, sw = S.sword && S.sword[o];
     let h = '<div class="fult" style="--c:' + A.SIDE[o].col + '"><h4>' + c.name + '</h4><small>Пассивка: ' + c.passive + '</small>' + (c.about ? '<small>' + c.about + '</small>' : '') + ultButton();
-    h += '<small>' + (lost ? '⛓ Техника отобрана. Ходов осталось: ' + S.seal[o] : d ? 'Домен открыт, ходов осталось: ' + d.left : court && court.o === o ? 'Идёт суд. Раундов осталось: ' + court.left : 'Заряд ' + S.ult[o] + '/' + u.every + ' · души ' + Math.min(S.souls[o], u.souls) + '/' + u.souls + (why && S.ult[o] >= u.every && S.souls[o] >= u.souls ? ' · ' + why : '')) + '</small>';
+    h += '<small>' + (lost ? '⛓ Техника отобрана. Ходов осталось: ' + S.seal[o] : ch === 'yuta' && A.boosted(o) ? '' : d ? 'Домен открыт, ходов осталось: ' + d.left : court && court.o === o ? 'Идёт суд. Раундов осталось: ' + court.left : 'Заряд ' + S.ult[o] + '/' + u.every + ' · души ' + Math.min(S.souls[o], u.souls) + '/' + u.souls + (why && S.ult[o] >= u.every && S.souls[o] >= u.souls ? ' · ' + why : '')) + '</small>';
     if (ch === 'higuruma' && !lost) h += '<button class="sideb" data-a="fine"' + (A.myTurn() && A.canFine(o) ? '' : ' disabled') + '>🧾 Выписать штраф' + (S.fineCd[o] > 0 ? ' ⏳' + S.fineCd[o] : '') + '</button>';
+    if (ch === 'yuta') h += copyPanel(o);
     if (sw) h += '<button class="sideb sword" data-a="sword"' + (A.myTurn() && !sw.cd && !S.dphase ? '' : ' disabled') + '>' + SWORD + '<span>Клинок правосудия' + (sw.cd ? ' ⏳' + sw.cd : '') + '</span></button><small>Клинок горит ходов: ' + sw.left + '</small>';
     if (S.free === o && A.myTurn()) h += '<small><b>Нажми на любую фигуру на доске</b></small><button data-a="dskip">Не превращать</button>';
     return h + '</div>';
+  }
+
+  function bladeButtons(o) {
+    const S = A.state(), k = S.blade && S.blade[o]; if (!k) return '';
+    const off = A.myTurn() && S.dphase ? '' : ' disabled';
+    return '<button class="sideb blade" data-a="blade"' + off + '>🗡 Катана: ' + A.TECH[k] + '</button>' + (k === 'higuruma' ? '<button class="sideb blade" data-a="blade:self"' + off + '>⭐ Катана на себя</button>' : '');
+  }
+  function copyPanel(o) {
+    const S = A.state(), m = A.yk(o), t = A.tech(o), d = (S.domain || []).find(a => a.o === o && a.k === 'yuta'), on = A.boosted(o), off = A.myTurn() && !A.copyWhy(o) ? '' : ' disabled';
+    const wait = m.cd > 0 ? ' ⏳' + m.cd : '';
+    const b = (v, label) => '<button class="sideb copy" data-a="copy:' + v + '"' + off + '>' + label + wait + '</button>';
+    let h = '';
+    if (on) {                                                  // шкала ульты: купол и ходы после него
+      const u = A.ULT.yuta.left, after = 4, left = d ? d.left + after : m.after;
+      h += '<div class="ybar">' + Array.from({ length: u + after }, (_, k) => '<i class="' + (k < u ? 'dome' : 'free') + (k >= u + after - left ? ' on' : '') + '"></i>').join('') + '</div><small class="ycap">' + (d ? '💗 Домен: ' + d.left + ' · потом ещё ' + after : '⚔️ Ульта без купола: ' + m.after) + '</small>';
+    }
+    h += '<small>' + (m.got.length ? 'Скопировано: ' + m.got.map(c => A.TECH[c]).join(', ') : 'Пока ничего не скопировано') + '</small>';
+    h += !t ? b('x', '💗 Копирование') : t === 'gojo' ? b('b', '🔵 Синий') + b('r', '🔴 Красный') : b({ sukuna: 's', mahito: 'm', higuruma: 'h' }[t], '💗 Копирование: ' + A.TECH[t]);
+    if (on && m.got.length) h += '<small>Выбор копирования (ход не тратит):</small><div class="ypick">' + m.got.map(c => '<button data-a="yk:' + c + '"' + (c === t ? ' class="on"' : '') + (A.myTurn() ? '' : ' disabled') + '>' + A.TECH[c] + '</button>').join('') + '</div>';
+    return h + bladeButtons(o);
   }
 
   /* ---- клинок и зал суда ---- */
@@ -78,7 +102,7 @@ window.FourChar = (() => {
     let h = '';
     for (const a of S.domain) {
       const [r, c] = A.view(a.i), x = c + .5, y = r + .5, col = A.SIDE[a.o].col;
-      const fill = { sukuna: '#1c0205', mahito: '#12041f' }[a.k] || '#02030a';
+      const fill = { sukuna: '#1c0205', mahito: '#12041f', yuta: '#22041a' }[a.k] || '#02030a';
       const cuts = a.k === 'sukuna' ? [[-1.7, -.9, 1.2, .3], [-.6, 1.5, 1.8, -.7], [-1.9, .7, .4, 1.1]].map(([x1, y1, x2, y2]) => slashSvg(x + x1, y + y1, x + x2, y + y2, .2)).join('') : '';
       h += '<circle cx="' + x + '" cy="' + y + '" r="2.55" fill="' + fill + '" fill-opacity=".92" stroke="' + col + '" stroke-width=".09"/>' + cuts +
         '<ellipse cx="' + (x - .6) + '" cy="' + (y - 1.2) + '" rx="1" ry=".42" fill="#fff" opacity=".07" transform="rotate(-24 ' + (x - .6) + ' ' + (y - 1.2) + ')"/>' +
@@ -104,9 +128,14 @@ window.FourChar = (() => {
       const shrine = '<g fill="#140002" opacity=".85"><path d="M18 34Q50 10 82 34L72 33Q50 20 28 33Z"/><path d="M26 42Q50 26 74 42L66 41Q50 33 34 41Z"/><rect x="31" y="40" width="5" height="48"/><rect x="64" y="40" width="5" height="48"/><path d="M14 36Q6 22 16 8Q15 22 24 30ZM86 36Q94 22 84 8Q85 22 76 30Z"/></g>';
       return svg('dstars', glyphs(13, 26, '♟♞♝♜♛', '#ff1a2a', .08, .3) + shrine + teeth);
     },
-    mahito: () => svg('dstars', glyphs(29, 110, '♟♞♝♜♛♟♟', '#d9a6ff', .06, .45))
+    mahito: () => svg('dstars', glyphs(29, 110, '♟♞♝♜♛♟♟', '#d9a6ff', .06, .45)),
+    yuta: () => {                                             // поле воткнутых катан под розовым небом
+      const r = seeded(41); let h = '';
+      for (let k = 0; k < 34; k++) { const x = r() * 100, y = 8 + r() * 86, s = .5 + r() * 1.1; h += '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (r() * 50 - 25).toFixed(0) + ') scale(' + s.toFixed(2) + ')" opacity="' + (.18 + r() * .35).toFixed(2) + '"><path d="M0 -9L1 5H-1Z" fill="#ffe3f3"/><path d="M-2.4 5H2.4V6H-2.4ZM-.7 6H.7V10H-.7Z" fill="#ff7ac6"/></g>'; }
+      return svg('dstars', h + glyphs(43, 40, '✦·', '#ffd1ec', .15, .6));
+    }
   };
-  const HEAD = { gojo: '🌌 Внутри домена — ходят только короли', sukuna: '⛩ Гробница зла — ходят все', mahito: '🫳 Твой домен — ходи или перекрои фигуру' };
+  const HEAD = { yuta: '💗 Взаимная любовь — ходят все', gojo: '🌌 Внутри домена — ходят только короли', sukuna: '⛩ Гробница зла — ходят все', mahito: '🫳 Твой домен — ходи или перекрои фигуру' };
   function slashes(box) {                                     // бесконечные разрезы поверх гробницы
     const layer = box.querySelector('.dcuts'), r = Math.random;
     for (let k = 0; k < 7; k++) {
@@ -122,7 +151,7 @@ window.FourChar = (() => {
     const S = A.state(), wrap = A.root().querySelector('.fwrap'); let box = wrap.querySelector('.fdomv');
     const o = S.human, king = A.CELLS.find(i => S.b[i] && S.b[i].o === o && S.b[i].t === 'K');
     let d = null;
-    if (A.myTurn() && S.dphase && S.free == null && !A.courtPending(o)) { const has = a => A.CELLS.some(i => A.inField(a.i, i) && S.b[i] && S.b[i].o === o); d = S.domain.find(a => a.k === 'sukuna' && has(a)) || S.domain.find(a => a.k === 'mahito' && has(a)) || S.domain.find(a => king != null && A.inField(a.i, king)); }
+    if (A.myTurn() && S.dphase && S.free == null && !A.courtPending(o)) { const has = a => A.CELLS.some(i => A.inField(a.i, i) && S.b[i] && S.b[i].o === o); d = S.domain.find(a => a.o === o && a.k === 'yuta' && has(a)) || S.domain.find(a => a.k === 'sukuna' && has(a)) || S.domain.find(a => a.k === 'mahito' && has(a)) || S.domain.find(a => a.k === 'yuta' && has(a)) || S.domain.find(a => king != null && A.inField(a.i, king)); }
     if (!d) { mm = false; if (box) box.remove(); return; }
     const kind = d.k || 'gojo';
     if (box && box.dataset.kind !== kind) { box.remove(); box = null; }
@@ -139,16 +168,18 @@ window.FourChar = (() => {
       if (!A.inField(d.i, i)) continue;
       const [r, c] = A.view(i), p = S.b[i];
       const still = p && p.t !== 'K' && kind === 'gojo';
-      cells += '<button class="dc' + (i === ui.sel ? ' sel' : '') + (ui.targets.includes(i) ? ' tg' : '') + (still ? ' still' : '') + (A.canGo(i) ? ' can' : '') + (p && p.mv ? ' freak' : '') + '" data-a="dc:' + i + '" style="grid-row:' + (r - cr + 3) + ';grid-column:' + (c - cc + 3) + '">' +
-        (p ? '<img alt="" draggable="false" src="' + A.art(p.o, p.t) + '">' + (p.mv ? '<i class="stitch"></i>' : '') + (p.stun && p.frozen ? '<em>⭐</em>' : '') + (kind === 'sukuna' && p.t !== 'K' ? '<u>' + p.hp + '</u>' : '') : '') + '</button>';
+      const sw = !p && (S.blades || []).find(x => x.i === i);
+      cells += '<button class="dc' + (sw ? ' hasblade' : '') + (i === ui.sel ? ' sel' : '') + (ui.targets.includes(i) ? ' tg' : '') + (still ? ' still' : '') + (A.canGo(i) ? ' can' : '') + (p && p.mv ? ' freak' : '') + '" data-a="dc:' + i + '" style="grid-row:' + (r - cr + 3) + ';grid-column:' + (c - cc + 3) + '">' +
+        (p ? '<img alt="" draggable="false" src="' + A.art(p.o, p.t) + '">' + (p.mv ? '<i class="stitch"></i>' : '') + (p.stun && p.frozen ? '<em>⭐</em>' : '') + ((kind === 'sukuna' || kind === 'yuta') && p.t !== 'K' ? '<u>' + p.hp + '</u>' : '') : sw ? KATANA + '<s>' + A.TECH[sw.k] + '</s>' : '') + '</button>';
     }
     const owner = d.o === o;
     if (!(owner && kind === 'mahito')) mm = false;
     box.querySelector('.dhead').textContent = kind !== 'mahito' ? HEAD[kind] : !owner ? '🫳 Чужой домен — ходят все' : mm ? '🫳 Нажми фигуру, которую перекроить' : HEAD.mahito;
     box.querySelector('.dgrid').innerHTML = cells;
-    box.querySelector('.dbtns').innerHTML = '<button data-a="dskip">' + (A.inShrine(o) ? '🛡 Блок' : '⏸ Не ходить') + '</button>' + (owner && kind === 'mahito' ? '<button data-a="mh:mode"' + (mm ? ' class="on"' : '') + '>🫳 Перекроить</button>' : '') + (owner && kind !== 'sukuna' ? ultButton() : '');
+    box.querySelector('.dbtns').innerHTML = '<button data-a="dskip">' + (A.inShrine(o) ? '🛡 Блок' : '⏸ Не ходить') + '</button>' + (owner && kind === 'mahito' ? '<button data-a="mh:mode"' + (mm ? ' class="on"' : '') + '>🫳 Перекроить</button>' : '') + (owner && kind !== 'sukuna' && kind !== 'yuta' ? ultButton() : '') + (owner && kind === 'yuta' ? bladeButtons(o) : '');
   }
 
+  const KATANA = '<svg class="katana" viewBox="0 0 100 100"><path d="M84 8Q60 28 30 66l8 8Q70 40 84 8Z" fill="#fff" stroke="#ff7ac6" stroke-width="3"/><path d="M22 58L46 82" stroke="#ffd23a" stroke-width="7" stroke-linecap="round"/><path d="M31 73L14 90" stroke="#7a1250" stroke-width="10" stroke-linecap="round"/></svg>';
   function dragInside(box) {                                  // фигуры внутри можно не только нажимать, но и тащить
     const grid = box.querySelector('.dgrid');
     const cell = e => { const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest('.dc'); return c ? +c.dataset.a.split(':')[1] : -1; };
@@ -216,6 +247,13 @@ window.FourChar = (() => {
   /* ---- мелкие эффекты: души, мясо, разрезы ---- */
   function effect(f) {
     const S = A.state(), board = A.root().querySelector('#fboard'), q = board.getBoundingClientRect(), u = q.width / A.N; if (!u) return;
+    if (f.k === 'learn') {                                    // фиолетовая надпись у короля Юты, без рамок
+      const [r, c] = A.view(f.i), e = document.createElement('div'); e.className = 'flearn'; e.textContent = A.TECH[f.ch];
+      e.style.left = Math.max(90, Math.min(window.innerWidth - 90, q.left + (c + .5) * u)) + 'px'; e.style.top = q.top + r * u + 'px';
+      document.body.appendChild(e);
+      e.animate([{ transform: 'translate(-50%,0) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-60%) scale(1.15)', opacity: 1, offset: .15 }, { transform: 'translate(-50%,-110%)', opacity: 1, offset: .8 }, { transform: 'translate(-50%,-150%)', opacity: 0 }], { duration: 2600, fill: 'forwards' });
+      setTimeout(() => e.remove(), 2650); return;
+    }
     if (f.k === 'verdict' || f.k === 'fine') {
       const e = document.createElement('div'); e.className = 'fverd ' + f.k;
       e.innerHTML = f.k === 'fine' ? '<div class="stamp">🧾 ШТРАФ<small>' + A.SIDE[f.t].name + (f.n ? ' · −' + f.n : '') + '</small></div>'
@@ -229,7 +267,12 @@ window.FourChar = (() => {
     const make = (cls, inner, size) => { const e = document.createElement('div'); e.className = 'mfx ' + cls; e.style.left = x + 'px'; e.style.top = y + 'px'; if (size) e.style.width = e.style.height = size + 'px'; if (inner) e.innerHTML = inner; document.body.appendChild(e); return e; };
     const at = k => 'translate(-50%,-50%) ' + k;
     const run = (e, frames, ms) => { e.animate(frames, { duration: ms, fill: 'forwards' }); setTimeout(() => e.remove(), ms + 40); };
-    if (f.k === 'two' || f.k === 'none') {
+    if (f.k === 'aura') {
+      run(make('orb aura', '', u * 3), [{ transform: at('scale(.3)'), opacity: 0 }, { transform: at('scale(1)'), opacity: 1, offset: .3 }, { transform: at('scale(2)'), opacity: 0 }], 1200);
+    } else if (f.k === 'blue' || f.k === 'red' || f.k === 'cleave') {
+      if (f.k === 'cleave') run(make('mcut', svg('', slashSvg(5, 25, 95, 70, 7) + slashSvg(10, 80, 85, 15, 6)), u * 4), [{ transform: at('scale(.5)'), opacity: 0 }, { transform: at('scale(1)'), opacity: 1, offset: .2 }, { transform: at('scale(1.15)'), opacity: 0 }], 800);
+      else run(make('orb ' + f.k, '', u * 2.4), [{ transform: at('scale(' + (f.k === 'blue' ? 1.8 : .2) + ')'), opacity: 0 }, { transform: at('scale(1)'), opacity: 1, offset: .35 }, { transform: at('scale(' + (f.k === 'blue' ? .1 : 2.2) + ')'), opacity: 0 }], 900);
+    } else if (f.k === 'two' || f.k === 'none') {
       const e = make('msoul ' + f.k, f.k === 'two' ? '<i class="bsoul"></i><i class="bsoul"></i><b>+2</b>' : '<i class="bsoul"></i><b>✖ 0</b>');
       run(e, [{ transform: at('scale(.3)'), opacity: 0 }, { transform: at('scale(1.5)'), opacity: 1, offset: .2 }, { transform: at('translateY(-' + u + 'px) scale(1.2)'), opacity: 1, offset: .75 }, { transform: at('translateY(-' + u * 1.8 + 'px)'), opacity: 0 }], 1800);
     } else if (f.k === 'cut') {
@@ -285,7 +328,7 @@ window.FourChar = (() => {
   return {
     init: api => { A = api; },
     has: id => !!CHARS[id], ids: () => Object.keys(CHARS), charName: id => CHARS[id].name, looks: id => CHARS[id].looks, ultName: id => CHARS[id].ult,
-    morphOpen: i => { mm = false; mp = { i, edit: false, tab: 'mv', mv: [], hit: [] }; }, morphAct, morphing: () => mm,
+    morphOpen: (i, only) => { mm = false; mp = { i, edit: !!only, only: !!only, tab: 'mv', mv: [], hit: [] }; }, morphAct, morphing: () => mm,
     reset: () => { chosen = null; waiting = false; armed = 0; mp = null; mm = false; },
     choose: id => { if (CHARS[id]) chosen = id; }, chosen: () => chosen, sent: () => { waiting = true; },
     sure: () => { if (Date.now() < armed) { armed = 0; return true; } armed = Date.now() + 3000; return false; },

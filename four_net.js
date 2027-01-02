@@ -21,7 +21,7 @@ window.FourNet = (() => {
     pizza: { name: 'Курьер с пиццей', ic: '🍕', price: 3, note: 'звонит в дверь и не уходит' }
   };
   const BOT_LINES = ['кто съел мою пешку', 'ребята, давайте жить дружно', 'я не бот, честно', 'гг будет скоро', 'у меня лаги', 'красивый ход был', 'кто-нибудь видел мои мины?', 'пойду посмотрю тиктоки'];
-  const URLS = { home: 'gorod.net', rep: 'poryadochnost.gov', bank: 'belybank.com', chat: 'chatik.su', work: 'podrabotka.ru', food: 'eda-dron.com', sat: 'dron-svet.ru', tok: 'tiktak.tv', joke: 'joke.com' };
+  const URLS = { home: 'gorod.net', rep: 'poryadochnost.gov', bank: 'belybank.com', chat: 'chatik.su', work: 'podrabotka.ru', food: 'eda-dron.com', sat: 'dron-svet.ru', tok: 'tiktak.tv', joke: 'joke.com', live: 'tvichok.tv', dunat: 'dunat.me' };
 
   /* маты: сравниваем начало каждого слова, чтобы «корабль» и «оскорблять» не считались */
   const BAD = new RegExp('^(' + [
@@ -59,12 +59,12 @@ window.FourNet = (() => {
   const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   /* ---------- то, что сообщает сама игра ---------- */
-  function killed(by) { if (by != null) lower(by, R.kill); }
+  function killed(by) { if (by != null) { lower(by, R.kill); hype(by, 10); } }
   const reward = (o, n) => { const w = web(); w.sc[o] = Math.min(R.max, w.sc[o] + n); };
   const cardMoney = o => web().bank[o];
   function moveCard(a, b, n) { const w = web(); w.bank[a] -= n; w.bank[b] += n; w.card[b] = 1; }
   const sat = o => !!(G() && G().web && G().web.sat && G().web.sat[o] > 0);
-  function died(o) { const w = web(); if (w.loan[o]) { collect(o); w.loan[o] = null; } w.pr[o] = []; w.sat[o] = 0; if (G().checks) G().checks[o] = null; }   // долги вычитаются из наследства
+  function died(o) { const w = web(); if (w.loan[o]) { collect(o); w.loan[o] = null; } w.pr[o] = []; w.sat[o] = 0; if (w.live) w.live[o].on = 0; if (G().checks) G().checks[o] = null; }   // долги вычитаются из наследства
   /* забрать долг: сначала с карты, потом монетами */
   function collect(o) {
     const w = web(), S = G(), l = w.loan[o];
@@ -73,7 +73,116 @@ window.FourNet = (() => {
     if (l.owe <= 0) w.loan[o] = null;
     return c + m;
   }
+  function seize(o) {                                          // все деньги разом, остаток долга остаётся
+    const w = web(), S = G(), l = w.loan[o];
+    l.owe -= w.bank[o] + S.money[o]; w.bank[o] = 0; S.money[o] = 0;
+    if (l.owe <= 0) w.loan[o] = null;
+    A.say('🏦 ' + A.SIDE[o].name + ': банк изъял все деньги');
+  }
+  /* ---------- трансляция и «Дунат» ----------
+     Интерес падает каждый ход, растёт от событий. Выше половины — донаты.
+     Всё лежит в S.web.live, поэтому по сети идёт вместе с партией. */
+  const L = { start: 40, decay: 3, boostDecay: 2, cost: 8, boost: 5, half: 50 };
+  const DONORS = ['Толик_228', 'Бабушка Зина', 'xX_Пешка_Xx', 'mr. HandSon✌', 'Кирюха', 'тётя Люба', 'ShadowKing', 'Вася из 7Б', 'Курьер с пиццей', 'Анонимус', 'КотБорис', 'Сосед снизу'];
+  const PICS = ['🤑', '🐸', '😎', '🔥', '👑', '🐱', '🎉', '🦄', '💎', '🍕', '🤡', '🚀'];
+  const SAYS = ['красиво ходишь!', 'это тебе на новую пешку', 'сделай что-нибудь интересное', 'привет маме', 'ставлю на коня', 'лови, чемпион', 'не скучай', 'а расширение будет?'];
+  const CHAT_LOW = ['скучно…', 'он там уснул?', 'опять пешкой', 'пойду посплю', 'это математика или шахматы?'];
+  const CHAT_MID = ['норм', 'ну давай уже бери кого-нибудь', 'го тикток посмотрим', 'а пранки будут?'];
+  const CHAT_HIGH = ['АААА КАКОЙ ХОД', 'это надо в нарезки', 'донат полетел', 'ЖЕСТЬ', 'лучший стрим года'];
+  const any = a => a[Math.floor(Math.random() * a.length)];
+  const lives = () => { const w = web(); return w.live || (w.live = [0, 1, 2, 3].map(() => ({ on: 0, i: L.start, v: 0, card: 0, link: 0, boost: 0, got: 0 }))); };
+  const liveOf = o => (G() && G().web && G().web.live && G().web.live[o]) || null;
+  function hype(o, n) {                                        // что-то случилось: интерес меняется
+    if (o == null || !liveOf(o) || !liveOf(o).on) return;
+    const s = lives()[o];
+    s.i = Math.max(0, Math.min(100, Math.round(s.i + (n > 0 && s.boost ? n * 1.3 : n))));
+  }
+  function liveTick(o) {                                       // после хода любого игрока
+    if (!G().web || !G().web.live) return;
+    const S = G(), w = web();
+    lives().forEach((s, k) => {
+      if (!s.on || !S.alive[k]) return;
+      s.i = Math.max(0, s.i - (s.boost ? L.boostDecay : L.decay));
+      if (k === o && s.boost) s.boost--;
+      const target = (4 + s.i * s.i / 25) * (s.boost ? 3 : 1);
+      s.v = Math.max(0, Math.round(s.v + (target - s.v) * .4 + Math.random() * 4 - 2));
+      if (s.card && s.link && s.i > L.half && Math.random() < .05 + (s.i - L.half) / 50 * .2) {
+        const sum = Math.random() < (s.i - L.half) / 50 ? 2 : 1;
+        w.bank[k] += sum; s.got += sum; w.dn = (w.dn || 0) + 1;
+        w.don = (w.don || []).concat({ id: w.dn, o: k, name: any(DONORS), pic: any(PICS), msg: any(SAYS), sum }).slice(-8);
+      }
+    });
+  }
+  /* ---- на экране: плашка эфира и донаты ---- */
+  let donSeen = 0, donGame = 0, donQueue = [], donBox = null, donClock = 0, watched = 0, watcher = null, audio = null;
+  function chime() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+      [784, 988, 1175, 1568].forEach((f, k) => {
+        const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + k * .11;
+        o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .5);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + .55);
+      });
+    } catch (e) {}
+  }
+  /* свои файлы: png/donat.png и sounds/donat.mp3. Пока их нет — смайлик и сигнал из браузера */
+  function donSound() {
+    try { const a = new Audio('sounds/donat.mp3'); a.play().catch(chime); } catch (e) { chime(); }
+  }
+  /* озвучка доната голосом самого устройства, на выбранном языке игры */
+  const VOICE = { ru: ['ru-RU', 'монета', 'монеты'], uk: ['uk-UA', 'монета', 'монети'], en: ['en-US', 'coin', 'coins'] };
+  function speak(box, sum) {
+    const tts = window.speechSynthesis; if (!tts || !box.isConnected) return;
+    let lang = 'en'; try { lang = (localStorage.getItem('spgLang') || 'en').slice(0, 2); } catch (e) {}
+    const [code, one, many] = VOICE[lang] || VOICE.en;
+    const name = box.querySelector('span').textContent.replace(/_/g, ' ');
+    const u = new SpeechSynthesisUtterance(name + ', ' + sum + ' ' + (sum === 1 ? one : many) + '. ' + box.querySelector('small').textContent);
+    u.lang = code; const v = tts.getVoices().find(x => x.lang.replace('_', '-').startsWith(code.slice(0, 2))); if (v) u.voice = v;
+    tts.cancel(); tts.speak(u);
+  }
+  function nextDon() {
+    if (donBox || !donQueue.length) return;
+    const d = donQueue.shift();
+    donBox = document.createElement('div'); donBox.id = 'fdon';
+    donBox.innerHTML = '<img alt="" src="png/donat.png"><b><span data-noi18n>' + esc(d.name) + '</span> — ' + d.sum + ' 🪙</b><small>' + d.msg + '</small>';
+    donBox.querySelector('img').onerror = function () { const i = document.createElement('i'); i.textContent = d.pic; this.replaceWith(i); };
+    document.body.appendChild(donBox); donSound();
+    const box = donBox; setTimeout(() => speak(box, d.sum), 1200);   // сначала звук, потом голос
+    donClock = setTimeout(() => { donBox.remove(); donBox = null; nextDon(); }, 9000);
+  }
+  const shown = () => { const s = G() && liveOf(me()); return s ? Math.min(100, s.i + watched) : 0; };
+  function hud() {
+    let e = document.getElementById('flive');
+    const s = G() && !G().over && G().alive[me()] && liveOf(me());
+    if (!s || !s.on) { if (e) e.remove(); return; }
+    if (!e) {
+      e = document.createElement('button'); e.id = 'flive'; document.body.appendChild(e);
+      e.onclick = () => { if (!el) build(); el.classList.add('open'); go('live'); };
+    }
+    const v = shown();
+    e.className = v > L.half ? 'hot' : v < 20 ? 'cold' : '';
+    e.innerHTML = '<b>🔴 LIVE</b><span>👁 ' + s.v + '</span><em><i style="width:' + v + '%"></i></em><span>' + v + '%</span>';
+  }
+  function liveSync() {
+    const S = G(), w = S.web;
+    if (donGame !== S.id) { donGame = S.id; donSeen = (w && w.dn) || 0; donQueue = []; watched = 0; }
+    for (const d of (w && w.don) || []) if (d.id > donSeen && d.o === me()) donQueue.push(d);
+    donSeen = (w && w.dn) || 0; nextDon();
+    if (watched && A.myTurn()) { const n = watched, o = me(); watched = 0; setTimeout(() => { if (G() === S) { hype(o, n); A.save(); A.render(); } }, 0); }
+    if (!watcher) watcher = setInterval(() => {                // реакции на тиктоки в чужой ход
+      const s = G() && liveOf(me());
+      if (!s || !s.on || page !== 'tok' || !el || !el.classList.contains('open') || A.myTurn() || G().over) return;
+      watched = Math.min(20, watched + 2); hud();
+    }, 1000);
+    hud();
+  }
+  function liveClose() {
+    clearInterval(watcher); watcher = null; clearTimeout(donClock); donQueue = []; watched = 0; if (window.speechSynthesis) speechSynthesis.cancel();
+    for (const id of ['fdon', 'flive']) { const e = document.getElementById(id); if (e) e.remove(); }
+    donBox = null; donGame = 0;
+  }
   function turnEnd(o) {
+    liveTick(o);
     const w = web(), S = G(), l = w.loan[o];
     w.sc[o] = Math.min(R.max, w.sc[o] + R.calm);
     w.pr[o] = active(o).map(x => ({ id: x.id, left: x.left - 1 })).filter(x => x.left > 0);
@@ -86,7 +195,8 @@ window.FourNet = (() => {
     if (l) {
       if (l.late) { lower(o, R.stillLate); collect(o); }
       else if (--l.left <= 0) {
-        l.late = 1; lower(o, R.late); collect(o);
+        l.late = 1; lower(o, R.late);
+        if (S.chars && S.chars[o] === 'higuruma') seize(o); else collect(o);   // порядочность у него не падает — банк забирает всё
         A.say('🏦 ' + A.SIDE[o].name + ': кредит не отдан вовремя, порядочность падает');
         if (o === me()) A.toast('🏦 Кредит просрочен!');
       }
@@ -95,7 +205,7 @@ window.FourNet = (() => {
       if (Math.random() < .04) post(o, BOT_LINES[Math.floor(Math.random() * BOT_LINES.length)], true);
       const people = [0, 1, 2, 3].filter(k => k !== o && S.alive[k] && A.isH(k) && !active(k).length);
       const id = Object.keys(PRANKS)[Math.floor(Math.random() * 4)];
-      if (people.length && S.ply > 12 && S.money[o] >= PRANKS[id].price + 8 && Math.random() < .04) { S.money[o] -= PRANKS[id].price; w.pr[people[0]] = [{ id, left: 2 }]; }
+      if (people.length && S.ply > 12 && S.money[o] >= PRANKS[id].price + 8 && Math.random() < .04) { S.money[o] -= PRANKS[id].price; w.pr[people[0]] = [{ id, left: 2 }]; hype(people[0], 8); }
     }
   }
   const distracted = o => active(o).length > 0;
@@ -120,6 +230,7 @@ window.FourNet = (() => {
       if (shiftIn(o)) return;
       const right = task().answer;
       w.next[o] = S.hn[o] + R.shift;
+      hype(o, -8);                                           // математика — скучно
       if (+v !== right) return done('❌ Неверно. Начальник недоволен.');
       w.bank[o] += R.pay; return done('✅ Зарплата на карте: +2');
     }
@@ -152,12 +263,24 @@ window.FourNet = (() => {
       if (w.bank[o] + S.money[o] < l.owe) return A.toast('Не хватает денег, чтобы отдать всё.');
       collect(o); return done('🤝 Кредит закрыт!');
     }
+    if (k === 'live') {
+      const s = lives()[o];
+      if (v === 'on') { s.on = s.on ? 0 : 1; s.v = s.on ? 3 : 0; s.i = s.on ? L.start : s.i; s.boost = 0; if (s.on) A.say('🔴 ' + A.SIDE[o].name + ': трансляция началась'); return done(s.on ? '🔴 Ты в эфире!' : 'Эфир окончен'); }
+      if (v === 'card') { if (!w.card[o]) return A.toast('Сначала оформи карту в Белом Банке.'); s.card = 1; return done('💳 Карта подключена к Дунату'); }
+      if (v === 'link') { if (!s.card) return A.toast('Сначала подключи карту в Дунате.'); s.link = 1; return done('🔗 Дунат подключён к трансляции'); }
+      if (v === 'boost') {
+        if (!s.on || s.boost) return;
+        if (!w.card[o] || w.bank[o] < L.cost) return A.toast('На карте не хватает денег.');
+        w.bank[o] -= L.cost; s.boost = L.boost; s.v = s.v * 3 + 20; return done('📈 Онлайн накручен');
+      }
+      return;
+    }
     if (k === 'prank') {
       const [, id, t] = a.split(':'), p = PRANKS[id], to = +t;
       if (!w.card[o]) return A.toast('Нужна карта. Оформи в Белом Банке.');
       if (!S.alive[to] || active(to).some(x => x.id === id)) return A.toast('Этот пранк уже заказан.');
       if (w.bank[o] < p.price) return A.toast('На карте не хватает денег.');
-      w.bank[o] -= p.price; w.pr[to] = active(to).concat({ id, left: R.pturns });
+      w.bank[o] -= p.price; w.pr[to] = active(to).concat({ id, left: R.pturns }); hype(o, 12); hype(to, 8);
       return done('😈 Заказ принят');
     }
   }
@@ -222,7 +345,26 @@ window.FourNet = (() => {
   let prankTo = -1;
   const PAGES = {
     home: o => '<h2>🌐 Городская сеть</h2>' + repHead(o) + '<div class="wtiles">' +
-      [['bank', '🏦', 'Белый Банк'], ['work', '💼', 'Подработка'], ['food', '🍔', 'ЕдаДрон'], ['sat', '🛸', 'Дрон'], ['chat', '💬', 'Чатик'], ['tok', '🎵', 'ТикТак'], ['joke', '🤡', 'joke.com'], ['rep', '⭐', 'Порядочность']].map(([p, ic, n]) => '<button data-w="go:' + p + '"><i>' + ic + '</i><span>' + n + '</span></button>').join('') + '</div>',
+      [['live', '📺', 'Твичок'], ['dunat', '💸', 'Дунат'], ['bank', '🏦', 'Белый Банк'], ['work', '💼', 'Подработка'], ['food', '🍔', 'ЕдаДрон'], ['sat', '🛸', 'Дрон'], ['chat', '💬', 'Чатик'], ['tok', '🎵', 'ТикТак'], ['joke', '🤡', 'joke.com'], ['rep', '⭐', 'Порядочность']].map(([p, ic, n]) => '<button data-w="go:' + p + '"><i>' + ic + '</i><span>' + n + '</span></button>').join('') + '</div>',
+    live: o => {
+      const s = lives()[o], mt = A.myTurn(), w = web();
+      let h = '<h2>📺 Твичок</h2><p>Интерес падает каждый ход. Выше половины — зрители донатят.</p>';
+      if (!s.on) return h + b('live:on', '🔴 Начать трансляцию', !mt) + '<p class="whint">' + (s.link ? 'Дунат подключён.' : 'Чтобы получать донаты: карта → ' + link('dunat', 'Дунат') + ' → трансляция.') + '</p>';
+      const v = shown(), pool = v > L.half ? CHAT_HIGH : v > 20 ? CHAT_MID : CHAT_LOW, seed = (G().ply || 0) + o;
+      h += '<div class="lscreen"><b>🔴 LIVE</b><span>👁 ' + s.v + '</span>' + [0, 1, 2].map(k => '<p><i>' + DONORS[(seed + k * 5) % DONORS.length] + '</i> ' + pool[(seed + k) % pool.length] + '</p>').join('') + '</div>' +
+        '<div class="lbar' + (v > L.half ? ' hot' : '') + '"><i style="width:' + v + '%"></i></div><p>Интерес: <b>' + v + '%</b> · онлайн: <b>' + s.v + '</b> · донатов всего: <b>' + s.got + '</b></p>' +
+        '<ul><li>взятие фигуры, ульта, пранки, магия, казино — интерес растёт</li><li>тиктоки в чужой ход — потихоньку растёт</li><li>подработка — падает</li></ul>';
+      h += s.link ? '<p>💸 Дунат подключён.</p>' : b('live:link', '🔗 Подключить Дунат', !mt || !s.card) + (s.card ? '' : '<p class="whint">Сначала карта в ' + link('dunat', 'Дунате') + '.</p>');
+      h += s.boost ? '<p>📈 Накрутка работает ещё ходов: <b>' + s.boost + '</b></p>' : b('live:boost', '📈 Накрутить онлайн за ' + L.cost + ' 💳', !mt || w.bank[o] < L.cost);
+      return h + b('live:on', 'Закончить эфир', !mt);
+    },
+    dunat: o => {
+      const s = lives()[o], mt = A.myTurn(), w = web();
+      let h = '<h2>💸 Дунат</h2><p>Принимай донаты от зрителей. Деньги приходят на карту.</p>';
+      h += s.card ? '<p>✅ Карта подключена · получено: <b>' + s.got + '</b></p>' : w.card[o] ? b('live:card', '💳 Подключить карту', !mt) : '<p>Сначала оформи карту: ' + link('bank', 'Белый Банк') + '.</p>';
+      h += s.link ? '<p>✅ Подключён к Твичку</p>' : '<p>Осталось подключить на сайте ' + link('live', 'Твичок') + '.</p>';
+      return h;
+    },
     rep: o => '<h2>⭐ Порядочность</h2>' + repHead(o) +
       '<ul><li>маты в чатике: −' + R.swear + '</li><li>убийство фигуры: −' + R.kill + '</li><li>кредит не отдан вовремя: −' + R.late + ', потом −' + R.stillLate + ' каждый ход</li><li>спокойный ход: +' + R.calm + '</li></ul>' +
       '<p>От ' + R.great + ': пособие ' + R.bonus + ' раз в ' + R.every + ' своих ходов. Ниже 4000: низкий приоритет, −1 мана раз в ' + R.every + ' ходов.</p><p>Кредит дают только от ' + R.good + '. Большой кредит — от ' + R.great + '.</p><h3>У всех</h3>' +
@@ -386,13 +528,13 @@ window.FourNet = (() => {
   /* вызывается после каждой перерисовки доски */
   function sync() {
     if (!G()) return;
-    refresh();
+    liveSync(); refresh();
     const live = !G().over && A.myTurn() && active(me()).length;
     if (!live) { if (pTimer) stopPranks(); return; }
     if (pTimer) return;
     pTimer = setInterval(popPrank, 1400);
     for (let k = 0; k < 3; k++) setTimeout(popPrank, 300 + k * 200);
   }
-  function close() { shut(); stopPranks(); page = 'home'; sig = ''; }
-  return { init: api => { A = api; }, fine: lower, reward, cardMoney, moveCard, sat, died, toggle, sync, close, killed, turnEnd, distracted, score, censor, R };
+  function close() { shut(); stopPranks(); liveClose(); page = 'home'; sig = ''; }
+  return { init: api => { A = api; }, fine: lower, reward, cardMoney, moveCard, sat, died, toggle, sync, close, killed, turnEnd, distracted, score, censor, hype, R };
 })();

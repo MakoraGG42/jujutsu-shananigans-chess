@@ -6,7 +6,7 @@
    ===================================================================== */
 window.FourGhost = (() => {
   const setTimeout = Pause.setTimeout, clearTimeout = Pause.clearTimeout;
-  const COOL = 4, SEC = 25;                                   // пауза между проделками (в ходах всех игроков), секунды на проверку
+  const COOL = 4, SEC = 11;                                   // пауза между проделками (в ходах всех игроков), секунды на проверку
   const LINES = ['Бууу! 👻', 'Выключи утюг!', 'Мама зовёт кушать!', 'Я бы так не ходил…', 'Твой конь смотрит на тебя странно', 'Король просил передать: ему страшно', 'Пешка увольняется по собственному желанию', 'Это был твой лучший ход. К сожалению.', 'Я всё вижу. Даже это.', 'Вам назначена пенсия: ноль монет'];
   const CHECKS = {
     captcha: { ic: '🤖', name: 'Капча: ты не робот?' },
@@ -14,7 +14,7 @@ window.FourGhost = (() => {
     breath:  { ic: '👮', name: 'Проверка на трезвость' },
     tax:     { ic: '🧾', name: 'Налоговая проверка' }
   };
-  let A = null, queue = [], seen = null, seenId = 0, to = -1, box = null, openId = '', clock = 0, raf = 0;
+  let A = null, queue = [], seen = null, seenId = 0, to = -1, box = null, openId = '', clock = 0, raf = 0, shuffler = 0;
   const G = () => A.state();
   const me = () => G().human;
   const rnd = n => Math.floor(Math.random() * n);
@@ -63,8 +63,8 @@ window.FourGhost = (() => {
       const t = FourNet.censor(String(d.t || '').slice(0, 80)).out; if (!t) return;
       S.boo = { id: d.id, from: d.from, to: d.to, t, own: LINES.includes(t) ? 0 : 1 };
     } else if (d.k === 'check' && CHECKS[d.type]) {
-      S.boo = { id: d.id, from: d.from, to: d.to, t: CHECKS[d.type].name, own: 0 };
-      if (!A.isH(d.to)) result(d.to, Math.random() < .6);      // бот проходит как повезёт
+      S.boo = { id: d.id, from: d.from, to: d.to, t: CHECKS[d.type].name, own: 0 }; FourNet.hype(d.to, 8);
+      if (!A.isH(d.to)) result(d.to, Math.random() < .35);      // бот проходит как повезёт
       else { S.checks = S.checks || [null, null, null, null]; S.checks[d.to] = { id: d.id, type: d.type }; }
     }
   }
@@ -126,7 +126,7 @@ window.FourGhost = (() => {
     e.innerHTML = '<small><span>👻 ' + A.SIDE[b.from].name + '</span> → <span>' + A.SIDE[b.to].name + '</span></small><b' + (b.own ? ' data-noi18n' : '') + '>' + esc(b.t) + '</b>';
     document.body.appendChild(e); setTimeout(() => e.remove(), 4500);
   }
-  function hide() { clearTimeout(clock); cancelAnimationFrame(raf); if (box) box.remove(); box = null; openId = ''; }
+  function hide() { clearInterval(shuffler); clearTimeout(clock); cancelAnimationFrame(raf); if (box) box.remove(); box = null; openId = ''; }
   function finish(ok) {
     const S = G(), o = me(); hide();
     if (!S || !S.checks || !S.checks[o] || !A.myTurn()) return;
@@ -143,25 +143,26 @@ window.FourGhost = (() => {
     const answers = (list, right) => { const d = document.createElement('div'); d.className = 'gans'; for (const v of list) { const b = document.createElement('button'); b.textContent = v; b.onclick = () => finish(v === right); d.appendChild(b); } body.appendChild(d); };
     const mix = a => a.sort(() => Math.random() - .5);
     if (c.type === 'captcha') {
-      body.innerHTML = '<p>Нажми на всех лягушек и подтверди.</p><div class="ggrid"></div><button class="gok">Я не робот</button>';
-      const cells = mix(Array.from({ length: 9 }, (_, k) => k < 3 ? '🐸' : pick(['🐢', '🥦', '🍏', '🐊'])));
+      body.innerHTML = '<p>Нажми на всех лягушек и подтверди. Они не сидят на месте!</p><div class="ggrid hard"></div><button class="gok">Я не робот</button>';
+      const cells = mix(Array.from({ length: 16 }, (_, k) => k < 5 ? '🐸' : pick(['🐢', '🐊', '🐲', '🦎', '🤢'])));
+      shuffler = setInterval(() => { const g = body.querySelector('.ggrid'); for (const b of mix([...g.children])) g.appendChild(b); }, 2200);
       for (const v of cells) { const b = document.createElement('button'); b.textContent = v; b.onclick = () => b.classList.toggle('on'); body.querySelector('.ggrid').appendChild(b); }
       body.querySelector('.gok').onclick = () => finish([...body.querySelectorAll('.ggrid button')].every(b => b.classList.contains('on') === (b.textContent === '🐸')));
     } else if (c.type === 'math') {
-      const a = 3 + rnd(7), b = 3 + rnd(7), d = 2 + rnd(8), v = a * b - d;
-      body.innerHTML = '<p class="gbig">' + a + ' × ' + b + ' − ' + d + ' = ?</p>';
-      answers(mix([v, v + 1 + rnd(3), v - 1 - rnd(3)].map(String)), String(v));
+      const a = 12 + rnd(8), b = 6 + rnd(4), c = 3 + rnd(7), d = 11 + rnd(30), v = a * b + c * c - d;
+      body.innerHTML = '<p class="gbig">' + a + ' × ' + b + ' + ' + c + '² − ' + d + ' = ?</p>';
+      answers(mix([v, v + 10, v - 10, v + 2, v - 2, v + 12].slice(0, 6).map(String)), String(v));   // все на ту же цифру или рядом
     } else if (c.type === 'tax') {
       const v = G().money[me()];
       body.innerHTML = '<p>Гражданин! Не подглядывая: сколько у вас сейчас монет?</p>';
       box.classList.add('solid');                              // доску не видно, чтобы не подсмотреть
-      answers(mix([v, v + 2 + rnd(4), v >= 2 ? v - 1 - rnd(2) : v + 1].map(String)), String(v));
+      answers(mix([v, v + 1, v + 2, v + 3, v > 0 ? v - 1 : v + 4, v > 1 ? v - 2 : v + 5].map(String)), String(v));
     } else {
       body.innerHTML = '<p>Дыхните! Останови бегунок в зелёной зоне.</p><div class="gbar"><em></em><i></i></div><button class="gok">СТОП</button>';
       const dot = body.querySelector('.gbar i'), t0 = performance.now(); let x = 0;
-      const step = now => { x = 50 + 50 * Math.sin((now - t0) / 260); dot.style.left = x + '%'; raf = requestAnimationFrame(step); };
+      const step = now => { x = 50 + 50 * Math.sin((now - t0) / 150 + Math.sin((now - t0) / 370) * 1.5); dot.style.left = x + '%'; raf = requestAnimationFrame(step); };
       raf = requestAnimationFrame(step);
-      body.querySelector('.gok').onclick = () => finish(x >= 36 && x <= 64);
+      body.querySelector('.gok').onclick = () => finish(x >= 43 && x <= 57);
     }
     clock = setTimeout(() => finish(false), SEC * 1000);
   }
