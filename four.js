@@ -606,7 +606,7 @@ window.Four = (() => {
   }
   function hurt(i, n, by) {
     const p = S.b[i]; if (!p || p.t === 'K' || !n || (shut(i) && !biting)) return;
-    p.hp -= n; boom(i, '-' + n);
+    p.hp -= n; boom(i, '-' + n); if (by != null && by !== p.o) FourNet.hype(by, 6);
     const q = partner(p); if (q) rawHurt(q, n, by);            // связка: второй получает столько же
     if (S.b[i] === p && p.hp <= 0) kill(i, by);
   }
@@ -1949,7 +1949,7 @@ window.Four = (() => {
       btn('bank', '<img class="ic" alt="" src="png/wings.png"> Выкуп<small>в банке: ' + S.bank.length + '</small>', false) + btn('shop', '<img class="ic" alt="" src="png/shop/candle.png"> Лавка', false) + btn('magic', '🧙 Магия', false) + btn('web', '📱 Интернет<small>⭐ ' + FourNet.score(o) + '</small>', false) + btn('casino', '🎰 Казино<small>' + RULES.casino + ' 🪙</small>', !mt) + btn('mail', '📮 mr. HandSon✌', false) + btn('dota', '🛒 Дота-лавка<small>душ: ' + S.souls[o] + '</small>', false) + (debugOn() ? btn('debug', '🛠 Отладка', false) : '') + (window.innerWidth >= 700 ? btn('view', isPc() ? '📱 Вид как на телефоне' : '🖥 Вид для компьютера', false) : '') + '</div>' +
       '<div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>' +
       invHtml(o, mt, btn) + skillsHtml(o, mt, btn) + (S.dive && mt ? '<div class="fdive">' + btn('fly:go', '☄️ Лететь дальше', false) + btn('fly:stop', '✋ Остаться здесь', false) + '</div>' : '') +
-      '<div class="fver">версия 02.01 · 31</div>');
+      '<div class="fver">версия 02.01 · 32</div>');
     if (FourGhost.isGhost()) $('#fbar').innerHTML = ic(FourGhost.panel() + '<div class="fside"><div class="flog">' + S.log.slice(0, 6).map(t => '<div>' + t + '</div>').join('') + '</div></div>');
     applyView();
     renderSheet();

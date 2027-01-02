@@ -82,7 +82,7 @@ window.FourNet = (() => {
   /* ---------- трансляция и «Дунат» ----------
      Интерес падает каждый ход, растёт от событий. Выше половины — донаты.
      Всё лежит в S.web.live, поэтому по сети идёт вместе с партией. */
-  const L = { start: 40, decay: 3, boostDecay: 2, cost: 8, boost: 5, half: 50 };
+  const L = { start: 40, decay: 1, boostDecay: 0, move: 3, cost: 8, boost: 5, half: 50 };
   const DONORS = ['Толик_228', 'Бабушка Зина', 'xX_Пешка_Xx', 'mr. HandSon✌', 'Кирюха', 'тётя Люба', 'ShadowKing', 'Вася из 7Б', 'Курьер с пиццей', 'Анонимус', 'КотБорис', 'Сосед снизу'];
   const PICS = ['🤑', '🐸', '😎', '🔥', '👑', '🐱', '🎉', '🦄', '💎', '🍕', '🤡', '🚀'];
   const SAYS = ['красиво ходишь!', 'это тебе на новую пешку', 'сделай что-нибудь интересное', 'привет маме', 'ставлю на коня', 'лови, чемпион', 'не скучай', 'а расширение будет?'];
@@ -95,7 +95,7 @@ window.FourNet = (() => {
   function hype(o, n) {                                        // что-то случилось: интерес меняется
     if (o == null || !liveOf(o) || !liveOf(o).on) return;
     const s = lives()[o];
-    s.i = Math.max(0, Math.min(100, Math.round(s.i + (n > 0 && s.boost ? n * 1.3 : n))));
+    s.i = Math.max(0, Math.min(100, Math.round(s.i + (n > 0 ? n * (s.boost ? 2 : 1.5) : n))));
   }
   function liveTick(o) {                                       // после хода любого игрока
     if (!G().web || !G().web.live) return;
@@ -103,7 +103,7 @@ window.FourNet = (() => {
     lives().forEach((s, k) => {
       if (!s.on || !S.alive[k]) return;
       s.i = Math.max(0, s.i - (s.boost ? L.boostDecay : L.decay));
-      if (k === o && s.boost) s.boost--;
+      if (k === o) { s.i = Math.min(100, s.i + L.move); if (s.boost) s.boost--; }   // сам походил — зрителям уже интереснее
       const target = (4 + s.i * s.i / 25) * (s.boost ? 3 : 1);
       s.v = Math.max(0, Math.round(s.v + (target - s.v) * .4 + Math.random() * 4 - 2));
       if (s.card && s.link && s.i > L.half && Math.random() < .05 + (s.i - L.half) / 50 * .2) {
@@ -348,12 +348,12 @@ window.FourNet = (() => {
       [['live', '📺', 'Твичок'], ['dunat', '💸', 'Дунат'], ['bank', '🏦', 'Белый Банк'], ['work', '💼', 'Подработка'], ['food', '🍔', 'ЕдаДрон'], ['sat', '🛸', 'Дрон'], ['chat', '💬', 'Чатик'], ['tok', '🎵', 'ТикТак'], ['joke', '🤡', 'joke.com'], ['rep', '⭐', 'Порядочность']].map(([p, ic, n]) => '<button data-w="go:' + p + '"><i>' + ic + '</i><span>' + n + '</span></button>').join('') + '</div>',
     live: o => {
       const s = lives()[o], mt = A.myTurn(), w = web();
-      let h = '<h2>📺 Твичок</h2><p>Интерес падает каждый ход. Выше половины — зрители донатят.</p>';
+      let h = '<h2>📺 Твичок</h2><p>Интерес понемногу падает. Ходи, бей фигуры, колдуй — и он растёт. Выше половины — зрители донатят.</p>';
       if (!s.on) return h + b('live:on', '🔴 Начать трансляцию', !mt) + '<p class="whint">' + (s.link ? 'Дунат подключён.' : 'Чтобы получать донаты: карта → ' + link('dunat', 'Дунат') + ' → трансляция.') + '</p>';
       const v = shown(), pool = v > L.half ? CHAT_HIGH : v > 20 ? CHAT_MID : CHAT_LOW, seed = (G().ply || 0) + o;
       h += '<div class="lscreen"><b>🔴 LIVE</b><span>👁 ' + s.v + '</span>' + [0, 1, 2].map(k => '<p><i>' + DONORS[(seed + k * 5) % DONORS.length] + '</i> ' + pool[(seed + k) % pool.length] + '</p>').join('') + '</div>' +
         '<div class="lbar' + (v > L.half ? ' hot' : '') + '"><i style="width:' + v + '%"></i></div><p>Интерес: <b>' + v + '%</b> · онлайн: <b>' + s.v + '</b> · донатов всего: <b>' + s.got + '</b></p>' +
-        '<ul><li>взятие фигуры, ульта, пранки, магия, казино — интерес растёт</li><li>тиктоки в чужой ход — потихоньку растёт</li><li>подработка — падает</li></ul>';
+        '<ul><li>твой ход +3, урон по врагу ещё +9, взятие фигуры ещё +15</li><li>ульта, пранки, магия, казино — интерес растёт</li><li>тиктоки в чужой ход — потихоньку растёт</li><li>подработка — падает</li></ul>';
       h += s.link ? '<p>💸 Дунат подключён.</p>' : b('live:link', '🔗 Подключить Дунат', !mt || !s.card) + (s.card ? '' : '<p class="whint">Сначала карта в ' + link('dunat', 'Дунате') + '.</p>');
       h += s.boost ? '<p>📈 Накрутка работает ещё ходов: <b>' + s.boost + '</b></p>' : b('live:boost', '📈 Накрутить онлайн за ' + L.cost + ' 💳', !mt || w.bank[o] < L.cost);
       return h + b('live:on', 'Закончить эфир', !mt);
